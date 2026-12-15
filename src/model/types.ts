@@ -94,7 +94,34 @@ export interface ModuleLayer extends LayerBase {
   config: Record<string, unknown>;
 }
 
-export type Layer = ImageLayer | TextLayer | ShapeLayer | GroupLayer | ModuleLayer;
+export type PenType =
+  | 'ballpoint' | 'fineliner' | 'gel' | 'brush' | 'marker' | 'highlighter' | 'pencil' | 'crayon'
+  | 'chalk' | 'watercolor' | 'glitter' | 'neon' | 'metallic' | 'calligraphy' | 'stitch' | 'spray';
+
+/** How a stroke is coloured: one colour, or a rainbow that changes as you write. */
+export type RainbowMode = 'length' | 'bands' | 'palette' | 'live';
+
+export interface Stroke {
+  id: string;
+  pen: PenType;
+  color: string;
+  size: number;             // page units
+  opacity: number;          // 0..1
+  /** x, y, pressure triples in layer units. */
+  pts: number[];
+  rainbow?: RainbowMode;
+  palette?: string[];       // for rainbow 'palette'
+  hue?: number;             // rainbow start hue (deg)
+  seed: number;
+}
+
+/** Hand-drawn ink: strokes laid over the page (or moved like any other layer). */
+export interface InkLayer extends LayerBase {
+  kind: 'ink';
+  strokes: Stroke[];
+}
+
+export type Layer = ImageLayer | TextLayer | ShapeLayer | GroupLayer | ModuleLayer | InkLayer;
 export type LayerKind = Layer['kind'];
 
 export type PaperTexture =

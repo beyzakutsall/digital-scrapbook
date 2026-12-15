@@ -355,3 +355,48 @@ textarea.text-edit { font-size: 22px; resize: vertical; }
 .bk-offscreen { position: fixed; left: -30000px; top: 0; pointer-events: none; }
 .bk-reader .reader-pos { bottom: 8px; z-index: 5; }
 .bk-reader .reader-nav { z-index: 5; }
+
+/* ---------- pop-up panel ---------- */
+.popup-preview { background: linear-gradient(#efe6d8, #e5d9c6); border-radius: 14px; padding: 8px; margin: 6px 0 10px; }
+.popup-preview canvas { width: 100%; height: 210px; display: block; }
+.popup-preview .row { display: flex; align-items: center; gap: 8px; }
+.popup-preview input[type=range] { flex: 1; }
+.row.wrap { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.chip { border: 1px solid var(--line, #ddd); background: var(--panel-2, #f4efe6); border-radius: 999px; padding: 6px 12px; font-weight: 600; }
+.chip.on { background: var(--accent, #c0573e); color: #fff; border-color: transparent; }
+.swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(0,0,0,.12); }
+.swatch.on { outline: 3px solid var(--accent, #c0573e); outline-offset: 2px; }
+.piece-chip { width: 52px; height: 52px; border-radius: 12px; border: 2px solid transparent; background: #fff; padding: 4px; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.piece-chip img { max-width: 100%; max-height: 100%; }
+.piece-chip.on { border-color: var(--accent, #c0573e); }
+.piece-chip.add { background: var(--panel-2, #f4efe6); }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 260px; overflow: auto; padding: 4px; background: var(--panel-2, #f4efe6); border-radius: 12px; }
+.pick-tile { aspect-ratio: 1; border: 0; background: #fff; border-radius: 10px; padding: 4px; display: grid; place-items: center; }
+.pick-tile img { max-width: 100%; max-height: 100%; }
+.muted.small { font-size: 13px; }
+/* where a pop-up stands, in edit mode */
+.popup-marker { position: absolute; pointer-events: none; border: 5px dashed rgba(192,87,62,.75); border-bottom: 0; border-radius: 45% 45% 0 0 / 30% 30% 0 0; background: rgba(255,250,240,.35); }
+.popup-marker span { position: absolute; top: -64px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 600 40px/1 system-ui; color: #c0573e; background: #fffaf2; padding: 4px 10px; border-radius: 999px; }
+
+/* ---------- drawing ---------- */
+.ink-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+.viewport.drawing { cursor: crosshair; }
+.viewport.erasing { cursor: cell; }
+.pen-tray { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; width: min(1080px, calc(100% - 24px));
+  background: rgba(255,251,245,.96); border-radius: 22px; box-shadow: 0 10px 34px rgba(60,40,20,.22), 0 0 0 1px rgba(0,0,0,.05);
+  padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+.pen-row { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.pen-row::-webkit-scrollbar { display: none; }
+.pen-btn { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0; border: 0; background: none; border-radius: 14px; padding: 4px 4px 3px; color: var(--ink-2); }
+.pen-btn small { font-size: 11px; font-weight: 600; }
+.pen-btn.on { background: #fff; box-shadow: 0 0 0 2px var(--accent) inset; color: var(--ink); }
+.pen-row2 { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ink-colours { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex: 1 1 360px; }
+.ink-swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(0,0,0,.12); padding: 0; position: relative; overflow: hidden; }
+.ink-swatch.on { outline: 3px solid var(--accent); outline-offset: 1px; }
+.ink-swatch.rainbow { width: 34px; height: 34px; background: conic-gradient(#ff4b4b, #ff9a3d, #ffd93d, #5fd068, #3fa9f5, #5b6cff, #b05bff, #ff4b4b); }
+.ink-swatch.custom { background: conic-gradient(from 90deg, #fff, #888, #000, #888, #fff); cursor: pointer; }
+.ink-swatch.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.rainbow-kind { font-weight: 700; font-size: 12px; color: var(--accent); margin-right: 4px; }
+.pen-slider { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.pen-slider input { width: 110px; }

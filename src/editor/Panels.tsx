@@ -28,15 +28,25 @@ function PaperSwatch({ p, on, onClick, label }: { p: PaperSpec; on: boolean; onC
 export function PaperPanel() {
   const journal = useStore((s) => s.journal)!;
   const pageIndex = useStore((s) => s.pageIndex);
-  const paper = journal.pages[pageIndex].paper;
+  const spread = isSpread(journal);
+  const [side, setSide] = useState<'left' | 'right' | 'both'>('both');
+  const pg0 = journal.pages[pageIndex];
+  const paper = side === 'right' && pg0.paperRight ? pg0.paperRight : pg0.paper;
   const s = useStore.getState();
   const set = (p: Partial<PaperSpec>, all = false) =>
     s.mutate((j) => {
       const targets = all ? j.pages : [j.pages[pageIndex]];
-      for (const pg of targets) pg.paper = { ...pg.paper, ...p };
+      for (const pg of targets) {
+        if (!spread || side !== 'right') pg.paper = { ...pg.paper, ...p };
+        if (spread && side !== 'left') pg.paperRight = { ...(pg.paperRight ?? pg.paper), ...p, ...(p.seed ? {} : { seed: (pg.paperRight ?? pg.paper).seed }) };
+      }
     });
   return (
     <Sheet title="Paper" onClose={() => s.setPanel('paper')}>
+      {spread && (
+        <Segmented value={side} onChange={setSide}
+          options={[{ value: 'left', label: 'Left page' }, { value: 'both', label: 'Both' }, { value: 'right', label: 'Right page' }]} />
+      )}
       <div className="paper-grid">
         {PAPER_PRESETS.map((pr) => (
           <PaperSwatch

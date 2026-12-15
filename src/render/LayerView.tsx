@@ -5,6 +5,7 @@ import { useAssetUrl } from '../lib/assets';
 import { getModule, type ModuleInstance } from '../engine/modules';
 import { ShapeView } from './ShapeView';
 import { TextView } from './TextView';
+import { InkView } from './InkView';
 
 export interface RenderEnv {
   playing: boolean;
@@ -54,6 +55,7 @@ function Content({ l, env }: { l: Layer; env: RenderEnv }) {
     case 'shape': return <ShapeView l={l} />;
     case 'text': return <TextView l={l} onMeasure={env.onTextMeasure ? (h) => env.onTextMeasure!(l.id, h) : undefined} />;
     case 'module': return <ModuleContent l={l} env={env} />;
+    case 'ink': return <InkView l={l} playing={env.playing} />;
     case 'group':
       return (
         <div style={{ position: 'absolute', left: l.w / 2, top: l.h / 2, transformStyle: 'preserve-3d' }}>

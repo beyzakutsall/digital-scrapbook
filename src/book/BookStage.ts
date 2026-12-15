@@ -422,8 +422,8 @@ export class BookStage {
     this.setRigs(f.popupsLeftOfLeaf, f.popupsRightOfLeaf);
   }
 
-  setCurl(a: number, twist: number) {
-    this.curl = { a, bend: 0.9, twist };
+  setCurl(a: number, twist: number, bend = 0.9) {
+    this.curl = { a, bend, twist };
   }
 
   private deformLeaf() {

@@ -8,6 +8,8 @@ import { AddPanel, CoverPanel, PagesPanel, PalettesPanel, PaperPanel } from './P
 import { addImagesFromFiles, addImagesFromPicker, pasteFromClipboard } from './imageActions';
 import { Reader } from '../reader/Reader';
 import { BookReader } from '../book/BookReader';
+import { PopupPanel } from './PopupPanel';
+import { PenTray } from './PenTray';
 import { isSpread } from '../model/factory';
 import { Icon } from '../ui/Icon';
 
@@ -19,6 +21,7 @@ const RAIL: { panel: Panel; icon: string; label: string }[] = [
   { panel: 'palettes', icon: 'palette', label: 'Colours' },
   { panel: 'pages', icon: 'pages', label: 'Pages' },
   { panel: 'cover', icon: 'cover', label: 'Cover' },
+  { panel: 'popups', icon: 'popup', label: 'Pop-ups' },
 ];
 
 function PathEditBar() {
@@ -148,18 +151,23 @@ export function Editor() {
       {mode === 'edit' ? (
         <div className="workspace">
           <nav className="rail">
-            {RAIL.map((r) => (
+            {RAIL.filter((r) => r.panel !== 'popups' || isSpread(journal)).map((r) => (
               <button key={r.panel} className={`rail-btn ${panel === r.panel ? 'on' : ''}`} onClick={() => s.setPanel(r.panel)}>
                 <Icon name={r.icon} /><small>{r.label}</small>
               </button>
             ))}
             <span className="divider-h" />
+            <button className={`rail-btn ${tool === 'draw' || tool === 'erase' ? 'on' : ''}`}
+              onClick={() => { if (tool === 'draw' || tool === 'erase') s.setTool('select'); else { s.select([]); s.setTool('draw'); } }}>
+              <Icon name="brush" /><small>Draw</small>
+            </button>
             <button className="rail-btn" onClick={() => void addImagesFromPicker()}><Icon name="image" /><small>Photo</small></button>
             <button className="rail-btn" onClick={() => void pasteFromClipboard()}><Icon name="copy" /><small>Paste</small></button>
           </nav>
           <div className="canvas-wrap">
             <EditorCanvas />
-            {!pathEditing && <SelectionBar />}
+            {(tool === 'draw' || tool === 'erase') && <PenTray />}
+            {!pathEditing && tool !== 'draw' && tool !== 'erase' && <SelectionBar />}
             <PathEditBar />
           </div>
           {panel === 'inspector' && <Inspector />}
@@ -170,6 +178,7 @@ export function Editor() {
           {panel === 'palettes' && <PalettesPanel />}
           {panel === 'pages' && <PagesPanel />}
           {panel === 'cover' && <CoverPanel />}
+          {panel === 'popups' && <PopupPanel />}
         </div>
       ) : isSpread(journal) ? (
         <BookReader />

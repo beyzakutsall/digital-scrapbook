@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, type View } from '../state/store';
-import { canvasW } from '../model/factory';
-import type { Layer, Transform } from '../model/types';
+import { canvasW, uid } from '../model/factory';
+import type { Layer, Stroke, Transform } from '../model/types';
+import { drawStroke, strokesNear } from '../ink/draw';
 import { clamp, rot } from '../lib/geometry';
 import { sampleColor } from '../lib/eyedrop';
 import { PageView } from '../render/PageView';
@@ -17,7 +18,9 @@ type Gesture =
   | { kind: 'scale' | 'rotate'; id: string; t0: Transform; startDist: number; startAngle: number; dirty: boolean }
   | { kind: 'width'; id: string; t0: Transform; w0: number; dirty: boolean }
   | { kind: 'pinch-view'; mid0: Pt; d0: number; a0: number; view0: View; anchor: Pt }
-  | { kind: 'pinch-layer'; id: string; mid0: Pt; d0: number; a0: number; t0: Transform; dirty: boolean };
+  | { kind: 'pinch-layer'; id: string; mid0: Pt; d0: number; a0: number; t0: Transform; dirty: boolean }
+  | { kind: 'ink'; pointerId: number; stroke: Stroke }
+  | { kind: 'erase'; pointerId: number; dirty: boolean };
 
 const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
 const angle = (a: Pt, b: Pt) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
@@ -53,6 +56,10 @@ export function EditorCanvas() {
   const longPress = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const raf = useRef<number>(0);
   const pendingLive = useRef<Record<string, Partial<Pick<Layer, 't' | 'w' | 'h'>>>>({});
+  const overlay = useRef<HTMLCanvasElement>(null);
+  const predicted = useRef<number[]>([]);
+  const ovRaf = useRef(0);
+  const penSeen = useRef(false);   // once the S Pen has drawn, fingers never draw (palm)
 
   // ---- viewport size + fit on open ----
   useLayoutEffect(() => {
@@ -127,6 +134,56 @@ export function EditorCanvas() {
     if (tapInfo.current) tapInfo.current.moved = true;
   };
 
+  // ---- ink: the live stroke is drawn in screen space, crisp at any zoom ----
+  const drawOverlay = () => {
+    ovRaf.current = 0;
+    const c = overlay.current, vp = vpRef.current;
+    if (!c || !vp) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = vp.clientWidth, H = vp.clientHeight;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+      c.width = Math.round(W * dpr);
+      c.height = Math.round(H * dpr);
+    }
+    const g = c.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, c.width, c.height);
+    const gs = gesture.current;
+    if (gs.kind !== 'ink') return;
+    const st = useStore.getState();
+    const v = st.view, j = st.journal!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.translate(W / 2 + v.x, H / 2 + v.y);
+    g.rotate((v.rotation * Math.PI) / 180);
+    g.scale(v.zoom, v.zoom);
+    g.translate(-canvasW(j) / 2, -j.pageH / 2);
+    const pts = predicted.current.length ? [...gs.stroke.pts, ...predicted.current] : gs.stroke.pts;
+    drawStroke(g, { ...gs.stroke, pts }, 0, true);
+  };
+  const queueOverlay = () => {
+    if (!ovRaf.current) ovRaf.current = requestAnimationFrame(drawOverlay);
+  };
+  const inkPoint = (ev: PointerEvent, into: number[]) => {
+    const q = toPage(ev.clientX, ev.clientY);
+    const pr = ev.pointerType === 'pen' ? Math.max(0.05, ev.pressure || 0.5) : 0.5;
+    into.push(Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, Math.round(pr * 100) / 100);
+  };
+  const eraseAt = (g: { dirty: boolean }, clientX: number, clientY: number) => {
+    const st = useStore.getState();
+    const p = toPage(clientX, clientY);
+    const r = 18 / st.view.zoom;
+    const ids: string[] = [];
+    for (const l of st.page()?.layers ?? []) {
+      if (l.kind !== 'ink' || l.locked || l.hidden) continue;
+      const [rx, ry] = rot(p.x - l.t.x, p.y - l.t.y, -l.t.rotation);
+      ids.push(...strokesNear(l.strokes, rx / l.t.scale + l.w / 2, ry / l.t.scale + l.h / 2, r / l.t.scale));
+    }
+    if (ids.length) {
+      st.eraseStrokes(ids, !g.dirty);
+      g.dirty = true;
+    }
+  };
+
   // ---- pointer handlers ----
   const onPointerDown = async (e: React.PointerEvent) => {
     const s = useStore.getState();
@@ -139,10 +196,46 @@ export function EditorCanvas() {
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
 
     if (pointers.current.size === 2) {
+      if (gesture.current.kind === 'ink') {
+        // a second finger: this was a pinch, not a drawing
+        gesture.current = { kind: 'none' };
+        predicted.current = [];
+        queueOverlay();
+      }
       startTwoFinger();
       return;
     }
     if (pointers.current.size > 2) return;
+
+    if (s.tool === 'draw' || s.tool === 'erase') {
+      const fingersNavigate = e.pointerType === 'touch' && (s.settings.stylusOnly || penSeen.current);
+      if (!fingersNavigate) {
+        if (e.pointerType === 'pen') penSeen.current = true;
+        // the S Pen's side button (or an eraser end) erases while held
+        const eraser = s.tool === 'erase' || e.button === 5 || (e.buttons & 32) !== 0 || (e.pointerType === 'pen' && (e.buttons & 2) !== 0);
+        tapInfo.current = null;
+        if (eraser) {
+          const g = { kind: 'erase' as const, pointerId: e.pointerId, dirty: false };
+          gesture.current = g;
+          eraseAt(g, e.clientX, e.clientY);
+        } else {
+          const pen = s.settings.pen;
+          const stroke: Stroke = {
+            id: uid(), pen: pen.type, color: pen.color, size: pen.size, opacity: pen.opacity, pts: [],
+            seed: Math.floor(Math.random() * 1e9),
+            ...(pen.rainbow ? { rainbow: pen.rainbow, hue: Math.floor(Math.random() * 360) } : {}),
+            ...(pen.rainbow === 'palette' ? { palette: s.palettes[0]?.colors.slice(0, 6) ?? [] } : {}),
+          };
+          inkPoint(e.nativeEvent, stroke.pts);
+          gesture.current = { kind: 'ink', pointerId: e.pointerId, stroke };
+          queueOverlay();
+        }
+        return;
+      }
+      tapInfo.current = { t: performance.now(), x: e.clientX, y: e.clientY, moved: true, layer: null };
+      gesture.current = { kind: 'pan', start: { x: e.clientX, y: e.clientY }, view0: { ...s.view } };
+      return;
+    }
 
     const p = toPage(e.clientX, e.clientY);
 
@@ -223,6 +316,21 @@ export function EditorCanvas() {
     const s = useStore.getState();
     const g = gesture.current;
     const j = s.journal!;
+
+    if (g.kind === 'ink' && g.pointerId === e.pointerId) {
+      const ne = e.nativeEvent;
+      const evs = ne.getCoalescedEvents?.() ?? [];
+      for (const ev of evs.length ? evs : [ne]) inkPoint(ev, g.stroke.pts);
+      const pr: number[] = [];
+      for (const ev of ne.getPredictedEvents?.() ?? []) inkPoint(ev, pr);
+      predicted.current = pr;
+      queueOverlay();
+      return;
+    }
+    if (g.kind === 'erase' && g.pointerId === e.pointerId) {
+      eraseAt(g, e.clientX, e.clientY);
+      return;
+    }
 
     switch (g.kind) {
       case 'pan': {
@@ -315,6 +423,18 @@ export function EditorCanvas() {
 
     const g = gesture.current;
     const s = useStore.getState();
+    if (g.kind === 'ink' && g.pointerId === e.pointerId) {
+      gesture.current = { kind: 'none' };
+      predicted.current = [];
+      if (g.stroke.pts.length >= 3) s.addStroke(g.stroke);
+      // keep the live stroke up until the saved one has been painted
+      requestAnimationFrame(() => requestAnimationFrame(queueOverlay));
+      return;
+    }
+    if (g.kind === 'erase') {
+      gesture.current = { kind: 'none' };
+      return;
+    }
     // Lifting one of two fingers: carry on with a one-finger pan rather than jumping.
     if (pointers.current.size === 1 && (g.kind === 'pinch-view' || g.kind === 'pinch-layer')) {
       const [rest] = [...pointers.current.values()];
@@ -378,7 +498,7 @@ export function EditorCanvas() {
   return (
     <div
       ref={vpRef}
-      className={`viewport ${tool === 'eyedropper' ? 'eyedropping' : ''}`}
+      className={`viewport ${tool === 'eyedropper' ? 'eyedropping' : ''} ${tool === 'draw' ? 'drawing' : tool === 'erase' ? 'erasing' : ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -388,6 +508,16 @@ export function EditorCanvas() {
     >
       <div className="stage" style={{ transform: stage, width: CW, height: journal.pageH }}>
         <PageView page={page} w={CW} h={journal.pageH} env={env} />
+        {(page.popups ?? []).map((pp) => {
+          const prm = pp.params as { height?: number; radius?: number };
+          const hgt = pp.type === 'vase' ? prm.height ?? 690 : 360;
+          const wid = pp.type === 'vase' ? (prm.radius ?? 250) * 2 : 420;
+          return (
+            <div key={pp.id} className="popup-marker" style={{ left: journal.pageW - wid / 2, top: pp.y - hgt, width: wid, height: hgt }}>
+              <span>{pp.type === 'vase' ? 'pop-up bouquet ✿' : 'pop-up'}</span>
+            </div>
+          );
+        })}
         {guides.v !== false && <div className="guide guide-v" style={{ left: guides.v, height: journal.pageH, width: 2 / view.zoom }} />}
         {guides.h && <div className="guide guide-h" style={{ top: journal.pageH / 2, width: CW, height: 2 / view.zoom }} />}
         <SelectionOverlay layers={page.layers.filter((l) => selection.includes(l.id))} zoom={view.zoom} />
@@ -401,6 +531,7 @@ export function EditorCanvas() {
           </svg>
         )}
       </div>
+      <canvas ref={overlay} className="ink-overlay" />
     </div>
   );
 }

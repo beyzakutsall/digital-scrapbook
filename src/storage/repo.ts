@@ -1,4 +1,4 @@
-import type { AssetMeta, Journal, JournalSummary, Palette } from '../model/types';
+import type { AssetMeta, Journal, JournalSummary, Palette, PenType, RainbowMode } from '../model/types';
 import { backend } from './backend';
 import { migrate } from '../model/migrate';
 
@@ -109,11 +109,22 @@ export interface Settings {
   autoUpdate: boolean;      // download web updates automatically
   showcaseVersion: number;  // last showcase journal generation installed
   canvaProxy: string;       // base URL of the Canva sign-in helper (optional)
+  pen: PenSettings;
+}
+
+export interface PenSettings {
+  type: PenType;
+  color: string;
+  size: number;
+  opacity: number;
+  rainbow: RainbowMode | null;
+  sizes: Partial<Record<PenType, number>>;   // remembered width per pen
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   stylusOnly: false, recentColors: [], folders: [], importedPack: [], showcaseMade: false,
   sound: false, soundVolume: 0.7, haptics: true, quality: 'high', autoUpdate: true, showcaseVersion: 1, canvaProxy: '',
+  pen: { type: 'gel', color: '#2b2b2b', size: 7, opacity: 1, rainbow: null, sizes: {} },
 };
 
 export const settingsRepo = {

@@ -1,13 +1,13 @@
 import { create } from 'zustand';
-import { canvasW, cloneLayer, groupLayer, isSpread, newJournal, newPage, uid } from '../model/factory';
+import { canvasW, cloneLayer, groupLayer, inkLayer, isSpread, newJournal, newPage, uid } from '../model/factory';
 import { toSpreadCopy } from '../model/migrate';
-import type { Journal, JournalSummary, Layer, Page, Palette } from '../model/types';
+import type { InkLayer, Journal, JournalSummary, Layer, Page, Palette, Stroke } from '../model/types';
 import { rot } from '../lib/geometry';
 import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
 
-export type Tool = 'select' | 'eyedropper';
+export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase';
 export type Mode = 'edit' | 'play';
-export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector';
+export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector' | 'popups';
 
 export interface View {
   zoom: number;
@@ -92,6 +92,10 @@ interface Actions {
   updateSettings(s: Partial<Settings>): void;
   notify(msg: string): void;
   startEyedrop(target: ((c: string) => void) | null): void;
+  /** Adds a finished stroke to the ink layer on top of the page (making one if needed). */
+  addStroke(stroke: Stroke): void;
+  /** Removes strokes (by id) from the current page's ink layers. */
+  eraseStrokes(ids: string[], snapshot: boolean): void;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -290,6 +294,35 @@ export const useStore = create<State & Actions>((set, get) => {
       if (!p) return null;
       const r = findIn(p.layers, id);
       return r ? r.list[r.index] : null;
+    },
+    addStroke(stroke) {
+      const { pageIndex, journal } = get();
+      if (!journal) return;
+      const CW = canvasW(journal), H = journal.pageH;
+      get().mutate((j) => {
+        const pg = j.pages[pageIndex];
+        const top = pg.layers[pg.layers.length - 1];
+        const fits = top && top.kind === 'ink' && !top.locked && !top.hidden && top.t.rotation === 0 && top.t.scale === 1
+          && Math.abs(top.t.x - top.w / 2) < 0.5 && Math.abs(top.t.y - top.h / 2) < 0.5 && top.w === CW && top.h === H;
+        if (fits) (top as InkLayer).strokes.push(stroke);
+        else pg.layers.push(inkLayer(CW, H, [stroke]));
+      });
+    },
+    eraseStrokes(ids, snapshot) {
+      if (!ids.length) return;
+      const { pageIndex } = get();
+      const gone = new Set(ids);
+      get().mutate((j) => {
+        const pg = j.pages[pageIndex];
+        const walk = (ls: Layer[]) => {
+          for (const l of ls) {
+            if (l.kind === 'ink') l.strokes = l.strokes.filter((st) => !gone.has(st.id));
+            if (l.kind === 'group') walk(l.children);
+          }
+        };
+        walk(pg.layers);
+        pg.layers = pg.layers.filter((l) => l.kind !== 'ink' || l.strokes.length > 0);
+      }, snapshot);
     },
     addLayer(l) {
       const { pageIndex } = get();

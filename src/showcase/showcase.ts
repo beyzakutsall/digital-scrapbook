@@ -52,6 +52,11 @@ const SVG_ASSETS: Record<string, [string, string, number, number]> = {
 
 const id = (k: string) => `sc-${k}`;
 
+/** Installs the built-in artwork (flowers, stickers…) into the inventory if missing. */
+export async function ensureShowcaseAssets() {
+  return ensureAssets();
+}
+
 async function ensureAssets() {
   const have = new Set((await assetsRepo.list()).map((a) => a.id));
   const folderOf = (k: string) => (['tree', 'leaves', 'wrap', 'envback', 'envfront', 'letter', 'string'].includes(k) ? 'Frames' : 'Stickers');

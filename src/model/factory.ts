@@ -1,7 +1,7 @@
 import { nanoid } from 'nanoid';
 import { newSeed } from '../lib/geometry';
 import type {
-  CoverSpec, GroupLayer, ImageLayer, Journal, Layer, Page, Palette, PaperSpec, ShapeLayer, ShapeType, TextLayer,
+  CoverSpec, GroupLayer, ImageLayer, InkLayer, Journal, Layer, Page, Palette, PaperSpec, ShapeLayer, ShapeType, Stroke, TextLayer,
 } from './types';
 
 export const uid = () => nanoid(10);
@@ -72,6 +72,13 @@ export const dropPoint = (j: Pick<Journal, 'layout' | 'pageW' | 'pageH'>): [numb
 const base = (name: string, w: number, h: number, x: number, y: number) => ({
   id: uid(), name, w, h, t: { x, y, rotation: 0, scale: 1 }, opacity: 1, blend: 'normal' as const,
 });
+
+export function inkLayer(w: number, h: number, strokes: Stroke[] = []): InkLayer {
+  return {
+    id: uid(), name: 'Drawing', kind: 'ink', strokes, w, h,
+    t: { x: w / 2, y: h / 2, rotation: 0, scale: 1 }, opacity: 1, blend: 'normal',
+  };
+}
 
 export function textLayer(x: number, y: number, text = 'Dear diary…', font = 'Caveat'): TextLayer {
   return {
