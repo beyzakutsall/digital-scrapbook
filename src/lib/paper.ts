@@ -108,11 +108,14 @@ function makeTile(texture: PaperTexture, color: string, seed: number): HTMLCanva
     // soft pigment pools
     for (let k = 0; k < 6; k++) {
       const x = r() * size, y = r() * size, rad = 60 + r() * 140;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-      g.addColorStop(0, `rgba(${R * 0.85},${G * 0.88},${B * 0.95},0.10)`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, size, size);
+      // draw with wrap-around copies so the tile stays seamless
+      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+        const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
+        g.addColorStop(0, `rgba(${R * 0.85},${G * 0.88},${B * 0.95},0.10)`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+      }
     }
   }
   ctx.restore();

@@ -56,7 +56,7 @@ function Content({ l, env }: { l: Layer; env: RenderEnv }) {
     case 'module': return <ModuleContent l={l} env={env} />;
     case 'group':
       return (
-        <div style={{ position: 'absolute', left: l.w / 2, top: l.h / 2 }}>
+        <div style={{ position: 'absolute', left: l.w / 2, top: l.h / 2, transformStyle: 'preserve-3d' }}>
           {l.children.map((c) => <LayerView key={c.id} l={c} env={env} />)}
         </div>
       );
@@ -86,6 +86,8 @@ export const LayerView = memo(function LayerView({ l, env, top }: { l: Layer; en
 
   return (
     <div className="layer" style={outer} data-layer-id={l.id} data-top={top ? '1' : undefined}>
+      {/* the interactive runtime animates this node; the outer one keeps the saved transform */}
+      <div data-anim className="anim" style={{ width: '100%', height: '100%', transformStyle: 'preserve-3d' }}>
       <div style={{ width: '100%', height: '100%', filter: filters.length ? filters.join(' ') : undefined }}>
         {mask && (
           <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
@@ -95,6 +97,7 @@ export const LayerView = memo(function LayerView({ l, env, top }: { l: Layer; en
         <div style={{ width: '100%', height: '100%', clipPath: mask ? `url(#m-${clipId})` : undefined }}>
           <Content l={l} env={env} />
         </div>
+      </div>
       </div>
     </div>
   );

@@ -65,7 +65,7 @@ export function Reader() {
   };
 
   const onDown = (e: React.PointerEvent) => {
-    if (turn || (e.target as HTMLElement).closest('[data-interactive]')) return;
+    if (turn || (e.target as HTMLElement).closest('[data-interactive], button')) return;
     drag.current = { x: e.clientX, id: e.pointerId, w: W };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   };

@@ -94,6 +94,13 @@ export function Library() {
           <p className="muted">Everything stays on this tablet. Back up whenever you like.</p>
         </div>
         <span className="spacer" />
+        <button className="btn subtle" onClick={async () => {
+          const { createShowcase } = await import('../showcase/showcase');
+          setBusy('Building the showcase…');
+          await createShowcase();
+          await s.refreshLibrary();
+          setBusy(null);
+        }}>✦ Showcase</button>
         <button className="btn subtle" onClick={doImport}><Icon name="upload" size={18} /> Restore backup</button>
         <button className="btn subtle" onClick={doExport}><Icon name="download" size={18} /> Back up (.zip)</button>
       </header>

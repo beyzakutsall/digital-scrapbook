@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { cloneLayer, groupLayer, newJournal, newPage, uid } from '../model/factory';
 import type { Journal, JournalSummary, Layer, Page, Palette } from '../model/types';
 import { rot } from '../lib/geometry';
-import { journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
+import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
 
 export type Tool = 'select' | 'eyedropper';
 export type Mode = 'edit' | 'play';
@@ -91,6 +91,7 @@ interface Actions {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let bootPromise: Promise<void> | null = null;
 const HISTORY = 80;
 
 /** Walk a layer tree. */
@@ -133,7 +134,7 @@ export const useStore = create<State & Actions>((set, get) => {
     panel: 'none',
     view: { zoom: 0.5, x: 0, y: 0, rotation: 0 },
     palettes: [],
-    settings: { stylusOnly: false, recentColors: [], folders: [], importedPack: [] },
+    settings: { ...DEFAULT_SETTINGS },
     activeColor: '#d98e73',
     past: [],
     future: [],
@@ -143,10 +144,23 @@ export const useStore = create<State & Actions>((set, get) => {
     saving: false,
     eyedropTarget: null,
 
-    async boot() {
+    boot() {
+      bootPromise ??= (async () => {
       const [palettes, settings] = await Promise.all([palettesRepo.list(), settingsRepo.load()]);
       set({ palettes, settings });
       await get().refreshLibrary();
+      if (!settings.showcaseMade) {
+        const { createShowcase } = await import('../showcase/showcase');
+        try {
+          await createShowcase();
+          get().updateSettings({ showcaseMade: true });
+          await get().refreshLibrary();
+        } catch (e) {
+          console.error('showcase', e);
+        }
+      }
+      })();
+      return bootPromise;
     },
     async flushSave() {
       clearTimeout(saveTimer);

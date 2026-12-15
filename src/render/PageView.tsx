@@ -1,4 +1,5 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Runtime } from '../engine';
 import type { Page, PaperSpec } from '../model/types';
 import { paperTileUrl } from '../lib/paper';
 import { tornRectPath } from '../lib/geometry';
@@ -59,12 +60,31 @@ interface Props {
 }
 
 export function PageView({ page, w, h, env, clip }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  const overlay = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!env.playing || !root.current) return;
+    const rt = new Runtime(root.current, page, w, h, overlay.current);
+    // wait one frame so module/layer DOM is in place
+    const id = requestAnimationFrame(() => rt.start());
+    return () => {
+      cancelAnimationFrame(id);
+      rt.stop();
+    };
+  }, [env.playing, page, w, h]);
+
   return (
-    <div className="page" style={{ position: 'relative', width: w, height: h }}>
+    <div className="page" ref={root} style={{ position: 'relative', width: w, height: h }}>
       <PaperView paper={page.paper} w={w} h={h} />
       <div className="page-layers" style={{ position: 'absolute', inset: 0, overflow: clip ? 'hidden' : 'visible' }}>
         {page.layers.map((l) => <LayerView key={l.id} l={l} env={env} top />)}
       </div>
+      {env.playing && (
+        <canvas
+          ref={overlay} width={Math.round(w / 2)} height={Math.round(h / 2)}
+          style={{ position: 'absolute', inset: 0, width: w, height: h, pointerEvents: 'none' }}
+        />
+      )}
     </div>
   );
 }

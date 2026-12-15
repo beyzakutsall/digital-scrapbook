@@ -99,9 +99,10 @@ export interface Settings {
   recentColors: string[];
   folders: string[];        // custom asset-inventory folders
   importedPack: string[];   // Canva pack items already imported
+  showcaseMade: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { stylusOnly: false, recentColors: [], folders: [], importedPack: [] };
+export const DEFAULT_SETTINGS: Settings = { stylusOnly: false, recentColors: [], folders: [], importedPack: [], showcaseMade: false };
 
 export const settingsRepo = {
   load: async () => ({ ...DEFAULT_SETTINGS, ...(await readJson<Partial<Settings>>('settings.json', {})) }),
