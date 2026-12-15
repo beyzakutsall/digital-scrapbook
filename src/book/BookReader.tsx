@@ -40,6 +40,49 @@ const halves = (c: HTMLCanvasElement) => {
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+/** A satin ribbon bookmark with a little charm, hanging from the spine. Tap the charm. */
+function Ribbon({ H, color, tilt }: { H: number; color: string; tilt: () => { x: number; y: number } }) {
+  const path = useRef<SVGPathElement>(null);
+  const charm = useRef<SVGGElement>(null);
+  const st = useRef({ a: 0, v: 0 });
+  useEffect(() => {
+    let raf = 0, last = performance.now();
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const s = st.current, t = tilt();
+      s.v += (-s.a * 9 + t.x * 1.2 - s.v * 1.6) * dt;
+      s.a += s.v * dt;
+      const L = 26, x0 = 0, y0 = H + 2;
+      const ex = x0 + Math.sin(s.a) * L, ey = y0 + Math.cos(s.a) * L;
+      path.current?.setAttribute('d', `M${x0 - 5} ${-6} L${x0 + 5} ${-6} L${x0 + 5} ${y0} Q${(x0 + ex) / 2 + 5} ${(y0 + ey) / 2} ${ex + 5} ${ey} L${ex} ${ey + 8} L${ex - 5} ${ey} Q${(x0 + ex) / 2 - 5} ${(y0 + ey) / 2} ${x0 - 5} ${y0} Z`);
+      charm.current?.setAttribute('transform', `translate(${ex} ${ey + 14}) rotate(${-s.a * 57})`);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [H, tilt]);
+  return (
+    <svg className="bk-ribbon" width="80" height={H * 1.3} viewBox={`-40 -10 80 ${H * 1.3}`} style={{ left: 'calc(50% - 26px)', top: -6 }}>
+      <defs>
+        <linearGradient id="rb" x1="0" x2="1"><stop offset="0" stopColor={color} /><stop offset=".45" stopColor="#ffffff" stopOpacity=".35" /><stop offset=".55" stopColor={color} /><stop offset="1" stopColor={color} /></linearGradient>
+      </defs>
+      <path ref={path} fill={color} />
+      <path d={`M-5 -6 L5 -6 L5 ${H + 2} L-5 ${H + 2} Z`} fill="url(#rb)" opacity=".4" />
+      <g ref={charm} className="bk-charm" onPointerDown={(e) => {
+        e.stopPropagation();
+        st.current.v += (Math.random() > 0.5 ? 1 : -1) * 2.4;
+        play('ring', { pitch: 1.4 + Math.random() * 0.3, volume: 0.5 });
+        haptic('light');
+      }}>
+        <circle r="3" cy="-4" fill="#c9a24a" />
+        <path d="M0 18 C-16 6 -18 -6 -9 -10 C-4 -12 0 -8 0 -5 C0 -8 4 -12 9 -10 C18 -6 16 6 0 18Z" fill="#e0b54e" stroke="#8f6b1e" strokeWidth="1.4" />
+        <path d="M-6 -5 C-4 -8 -1 -7 -1 -5" stroke="#fff6d0" strokeWidth="2" fill="none" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
 /** A page picture shown under the live spread (seen through its windows). */
 function SnapHalf({ c, style }: { c: HTMLCanvasElement; style: React.CSSProperties }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -68,6 +111,7 @@ export function BookReader() {
   const stage = useRef<BookStage | null>(null);
   const textures = useRef<AssetTextures | null>(null);
   const flip = useRef<FlipState | null>(null);
+  const tiltFn = useMemo(() => () => stage.current?.tilt ?? { x: 0, y: 0 }, []);
   const posRef = useRef(pos);
   posRef.current = pos;
 
@@ -364,6 +408,7 @@ export function BookReader() {
   const spread: Page | null = pos >= 0 ? journal.pages[pos] : null;
   const night = nightPick ?? (spread?.darkness ?? 0) > 0.5;
   const cover = journal.cover;
+  const ribbonColor = cover.color;
 
   return (
     <div className={`reader bk-reader ${night ? 'night' : ''}`} ref={box} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
@@ -390,6 +435,7 @@ export function BookReader() {
                 <PageView page={spread} w={journal.pageW * 2} h={journal.pageH} env={env} clip holes={holes} />
               </div>
               {(journal.binding ?? 'stitched') === 'stitched' && <div className="bk-stitch" style={{ height: H }} />}
+              <Ribbon H={H} color={ribbonColor} tilt={tiltFn} />
             </div>
           )}
           {pos < 0 && (
