@@ -354,6 +354,27 @@ function bouquetSpread(): Page {
   return p;
 }
 
+/** Lights: fairy lights, a candle, sparkles, a marquee frame and a neon sign. Read it with the lights off. */
+function lightsSpread(): Page {
+  const p = newPage({ texture: 'cardstock', color: '#232946', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'cardstock', color: '#2c2f4f' };
+  const R = W;
+  const neon = text('good night ☾', 560, 560, 120, 'Pacifico', '#ff5fa8', 1000);
+  neon.look = 'neon';
+  neon.h = 200;
+  const lights = moduleLayer('fairylights', W, 200, W * 1.9, 300, { palette: 'warm', pattern: 'twinkle', count: 26, sag: 0.5 });
+  const candle = moduleLayer('candle', 300, 1260, 240, 500, { lit: true });
+  const candle2 = moduleLayer('candle', 520, 1330, 190, 380, { lit: true, wax: '#f6d6dd' });
+  const sparkles = moduleLayer('sparkles', 620, 900, 1000, 420, { density: 16 });
+  const pol = img('polaroid', R + 620, 860, 0.9, -3);
+  const frame = moduleLayer('marquee', R + 620, 860, 760, 820, { palette: 'warm', pattern: 'chase' });
+  const tip = text('tap the bulbs to change how they blink\ntap a candle to blow it out\n☾ (bottom right) turns the lights off', R + 620, 1470, 44, 'Caveat', '#f6e7b0', 1000);
+  tip.h = 180;
+  p.layers.push(sparkles, neon, candle, candle2, pol, frame, lights, tip,
+    text('little lights', 560, 380, 64, 'Patrick Hand', '#f6e7b0', 800));
+  return p;
+}
+
 /** The Showcase as a two-page book (the default since the book update). */
 export async function createShowcaseBook(): Promise<Journal> {
   await ensureAssets();
@@ -366,7 +387,7 @@ export async function createShowcaseBook(): Promise<Journal> {
   };
   const book = toSpreadCopy(single);
   book.title = 'Showcase book';
-  book.pages.unshift(bouquetSpread());
+  book.pages.unshift(bouquetSpread(), lightsSpread());
   await journalsRepo.save(book);
   return book;
 }

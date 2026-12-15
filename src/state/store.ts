@@ -165,11 +165,18 @@ export const useStore = create<State & Actions>((set, get) => {
       const [palettes, settings] = await Promise.all([palettesRepo.list(), settingsRepo.load()]);
       set({ palettes, settings });
       await get().refreshLibrary();
-      if (!settings.showcaseMade || settings.showcaseVersion < 2) {
+      if (!settings.showcaseMade || settings.showcaseVersion < 3) {
         const { createShowcaseBook } = await import('../showcase/showcase');
         try {
+          // replace an older, untouched Showcase book instead of adding a second one
+          for (const j of get().library) {
+            if (j.title === 'Showcase book') {
+              const full = await journalsRepo.load(j.id);
+              if (full && full.updatedAt - full.createdAt < 5000) await journalsRepo.remove(j.id);
+            }
+          }
           await createShowcaseBook();
-          get().updateSettings({ showcaseMade: true, showcaseVersion: 2 });
+          get().updateSettings({ showcaseMade: true, showcaseVersion: 3 });
           await get().refreshLibrary();
         } catch (e) {
           console.error('showcase', e);

@@ -87,7 +87,9 @@ export const LayerView = memo(function LayerView({ l, env, top }: { l: Layer; en
   if (l.shadow) filters.push(`drop-shadow(${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${l.shadow.color})`);
 
   return (
-    <div className="layer" style={outer} data-layer-id={l.id} data-top={top ? '1' : undefined}>
+    <div className="layer" style={outer} data-layer-id={l.id} data-top={top ? '1' : undefined}
+      data-light={(l.kind === 'module' && getModule(l.moduleId)?.emitsLight) || (l.kind === 'text' && l.look === 'neon')
+        || (l.kind === 'ink' && l.strokes.some((s) => s.pen === 'neon')) ? '1' : undefined}>
       {/* the interactive runtime animates this node; the outer one keeps the saved transform */}
       <div data-anim className="anim" style={{ width: '100%', height: '100%', transformStyle: 'preserve-3d' }}>
       <div style={{ width: '100%', height: '100%', filter: filters.length ? filters.join(' ') : undefined }}>

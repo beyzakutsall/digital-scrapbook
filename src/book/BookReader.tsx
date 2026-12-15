@@ -46,6 +46,7 @@ export function BookReader() {
   const last = journal.pages.length - 1;
   const [pos, setPos] = useState(Math.min(startPage, last));
   const [flipping, setFlipping] = useState(false);
+  const [nightPick, setNight] = useState<boolean | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const stageEl = useRef<HTMLDivElement>(null);
   const canvasEl = useRef<HTMLCanvasElement>(null);
@@ -326,10 +327,11 @@ export function BookReader() {
   const edgeL = pos < 0 ? 0 : 3 + Math.round(9 * (pos + 1) / n);
   const edgeR = pos < 0 ? 0 : 3 + Math.round(9 * (n - pos) / n);
   const spread: Page | null = pos >= 0 ? journal.pages[pos] : null;
+  const night = nightPick ?? (spread?.darkness ?? 0) > 0.5;
   const cover = journal.cover;
 
   return (
-    <div className="reader bk-reader" ref={box} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+    <div className={`reader bk-reader ${night ? 'night' : ''}`} ref={box} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <div className="bk-stage" ref={stageEl}>
         <div className="bk-book" style={{ width: 2 * W, height: H, left: `calc(50% - ${W}px)`, top: `calc(50% - ${H / 2}px)` }}>
           {pos >= 0 && (
@@ -366,6 +368,9 @@ export function BookReader() {
         <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" size={28} /></span>
       </button>
       <div className="reader-pos">{pos < 0 ? 'Cover' : `${pos * 2 + 1}–${pos * 2 + 2} / ${n * 2}`}</div>
+      <button className={`night-btn ${night ? 'on' : ''}`} onClick={() => { setNight(!night); play('click'); }} aria-label="Lights off">
+        {night ? '☀︎' : '☾'}
+      </button>
     </div>
   );
 }

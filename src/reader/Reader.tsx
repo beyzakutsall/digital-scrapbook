@@ -12,6 +12,7 @@ export function Reader() {
   const startPage = useStore((s) => s.pageIndex);
   const [pos, setPos] = useState(startPage); // -1 = cover
   const [turn, setTurn] = useState<{ dir: 1 | -1; p: number; animating: boolean } | null>(null);
+  const [nightPick, setNight] = useState<boolean | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const drag = useRef<{ x: number; id: number; w: number } | null>(null);
@@ -93,7 +94,7 @@ export function Reader() {
   const shade = turn ? Math.sin(Math.abs(angle) * Math.PI / 180) : 0;
 
   return (
-    <div className="reader" ref={box} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+    <div className={`reader ${(nightPick ?? (journal.pages[Math.max(0, pos)]?.darkness ?? 0) > 0.5) ? 'night' : ''}`} ref={box} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <div className="book" style={{ width: W, height: H }}>
         <div className="book-page">{face(under)}</div>
         {turn && (
@@ -119,6 +120,7 @@ export function Reader() {
       <button className="reader-nav next" disabled={pos >= last} onClick={() => go(1)} aria-label="Next page">
         <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" size={28} /></span>
       </button>
+      <button className={`night-btn ${nightPick ? 'on' : ''}`} onClick={() => setNight(!(nightPick ?? false))} aria-label="Lights off">{nightPick ? '☀︎' : '☾'}</button>
       <div className="reader-pos">{pos < 0 ? 'Cover' : `${pos + 1} / ${last + 1}`}</div>
     </div>
   );

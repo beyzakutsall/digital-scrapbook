@@ -4,6 +4,7 @@ import './modules/aquarium';
 import './modules/lavalamp';
 import './modules/snowglobe';
 import './modules/musicbox';
+import './modules/lights';
 
 export { Runtime } from './runtime';
 export { listBehaviors, getBehavior } from './behaviors';

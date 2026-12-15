@@ -26,6 +26,8 @@ export interface ModuleDefinition {
   icon: string;
   defaultSize: [number, number];
   defaultConfig: Record<string, unknown>;
+  /** Glows: stays bright when the book is read with the lights off. */
+  emitsLight?: boolean;
   mount(el: HTMLElement, ctx: ModuleContext): ModuleInstance;
 }
 
