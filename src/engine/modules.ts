@@ -28,6 +28,8 @@ export interface ModuleDefinition {
   defaultConfig: Record<string, unknown>;
   /** Glows: stays bright when the book is read with the lights off. */
   emitsLight?: boolean;
+  /** Not listed with the other modules (added another way, e.g. magic boxes). */
+  hidden?: boolean;
   mount(el: HTMLElement, ctx: ModuleContext): ModuleInstance;
 }
 
@@ -38,4 +40,4 @@ export function registerModule(def: ModuleDefinition) {
 }
 
 export const getModule = (id: string) => registry.get(id);
-export const listModules = () => [...registry.values()];
+export const listModules = () => [...registry.values()].filter((m) => !m.hidden);

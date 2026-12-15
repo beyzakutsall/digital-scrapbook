@@ -22,7 +22,7 @@ const cache = new WeakMap<Page, Map<number, Promise<HTMLCanvasElement>>>();
 const queue: Job[] = [];
 let wake: (() => void) | null = null;
 
-const env: RenderEnv = { playing: false };
+const env: RenderEnv = { playing: false, snapshot: true };
 
 /** Snapshot of a whole page canvas (a spread = both pages) at `scale` × page units. */
 export function snapshotPage(page: Page, w: number, h: number, scale = 1): Promise<HTMLCanvasElement> {
@@ -81,14 +81,21 @@ export function SnapshotHost() {
     const node = box.current.firstElementChild as HTMLElement;
     void (async () => {
       try {
-        await settle(node);
-        const canvas = await domToCanvas(node, {
-          scale: job.scale,
-          width: job.w,
-          height: job.h,
-          backgroundColor: null,
-          timeout: 8000,
-        });
+        // never let one stubborn page hold up the queue
+        const canvas = await Promise.race([
+          (async () => {
+            await settle(node);
+            return domToCanvas(node, {
+              scale: job.scale,
+              width: job.w,
+              height: job.h,
+              backgroundColor: null,
+              timeout: 6000,
+              filter: (n) => !(n instanceof HTMLIFrameElement),
+            });
+          })(),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error('snapshot timed out')), 12000)),
+        ]);
         job.resolve(canvas);
       } catch (e) {
         job.reject(e);

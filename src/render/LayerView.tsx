@@ -9,6 +9,8 @@ import { InkView } from './InkView';
 
 export interface RenderEnv {
   playing: boolean;
+  /** Rendering for a still picture (page turn, export): no live iframes. */
+  snapshot?: boolean;
   onTextMeasure?: (id: string, h: number) => void;
   onModuleConfig?: (id: string, patch: Record<string, unknown>) => void;
 }
@@ -81,7 +83,15 @@ function Content({ l, env }: { l: Layer; env: RenderEnv }) {
     case 'image': return <ImageContent l={l} />;
     case 'shape': return <ShapeView l={l} />;
     case 'text': return <TextView l={l} onMeasure={env.onTextMeasure ? (h) => env.onTextMeasure!(l.id, h) : undefined} />;
-    case 'module': return <ModuleContent l={l} env={env} />;
+    case 'module':
+      if (env.snapshot && l.moduleId === 'magicbox') {
+        return (
+          <div className="magic-still">
+            <span>🪄</span><b>{String(l.config.title ?? 'Magic box')}</b>
+          </div>
+        );
+      }
+      return <ModuleContent l={l} env={env} />;
     case 'ink': return <InkView l={l} playing={env.playing} />;
     case 'group':
       return (
@@ -115,7 +125,7 @@ export const LayerView = memo(function LayerView({ l, env, top }: { l: Layer; en
 
   return (
     <div className="layer" style={outer} data-layer-id={l.id} data-top={top ? '1' : undefined}
-      data-light={(l.kind === 'module' && getModule(l.moduleId)?.emitsLight) || (l.kind === 'text' && l.look === 'neon')
+      data-light={(l.kind === 'module' && (getModule(l.moduleId)?.emitsLight || l.config.light === true)) || (l.kind === 'text' && l.look === 'neon')
         || (l.kind === 'ink' && l.strokes.some((s) => s.pen === 'neon')) ? '1' : undefined}>
       {/* the interactive runtime animates this node; the outer one keeps the saved transform */}
       <div data-anim className="anim" style={{ width: '100%', height: '100%', transformStyle: 'preserve-3d' }}>

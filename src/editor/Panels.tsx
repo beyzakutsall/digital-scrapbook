@@ -15,11 +15,50 @@ import { ShapeView } from '../render/ShapeView';
 import { listModules } from '../engine';
 import type { AssetMeta, ModuleLayer } from '../model/types';
 import { FASTENERS } from '../showcase/fasteners';
+import { MAGIC_EXAMPLES, type MagicDef } from '../magic/examples';
+import { packCode, packMagic } from '../lib/packs';
+import { useEffect } from 'react';
 import { imageLayer } from '../model/factory';
 import { assetsRepo } from '../storage/repo';
 import { bumpAssets } from '../lib/assetOps';
 import { play } from '../fx/sound';
 import { haptic } from '../fx/haptics';
+
+function addMagic(m: Pick<MagicDef, 'title' | 'w' | 'h' | 'light' | 'code'>, x: number, y: number) {
+  const l: ModuleLayer = {
+    id: uid(), name: m.title, kind: 'module', moduleId: 'magicbox', config: { title: m.title, code: m.code, state: {}, light: !!m.light },
+    w: m.w, h: m.h, t: { x, y, rotation: 0, scale: 1 }, opacity: 1, blend: 'normal',
+  };
+  useStore.getState().addLayer(l);
+  play('sparkle');
+}
+
+function MagicBoxes({ x, y }: { x: number; y: number }) {
+  const [remote, setRemote] = useState<Awaited<ReturnType<typeof packMagic>>>([]);
+  useEffect(() => { void packMagic().then(setRemote); }, []);
+  return (
+    <div className="module-grid">
+      {MAGIC_EXAMPLES.map((m) => (
+        <button key={m.id} className="module-chip" onClick={() => addMagic(m, x, y)}>
+          <span className="module-icon">{m.icon}</span><strong>{m.title}</strong><small>magic box</small>
+        </button>
+      ))}
+      {remote.map((m) => (
+        <button key={m.id} className="module-chip" onClick={async () => {
+          try { addMagic({ ...m, code: await packCode(m) }, x, y); } catch (e) { useStore.getState().notify((e as Error).message); }
+        }}>
+          <span className="module-icon">{m.icon}</span><strong>{m.title}</strong><small>from a pack ✦ new</small>
+        </button>
+      ))}
+      <button className="module-chip" onClick={() => {
+        addMagic({ title: 'Magic box', w: 600, h: 500, code: '<div style="display:grid;place-items:center;height:100%;font:600 26px system-ui;color:#7c2d12;text-align:center">🪄<br>open this box’s settings<br>and paste code from Claude</div>' }, x, y);
+        useStore.setState({ panel: 'inspector' });
+      }}>
+        <span className="module-icon">🪄</span><strong>Empty magic box</strong><small>paste code from Claude</small>
+      </button>
+    </div>
+  );
+}
 
 async function addFastener(key: string, x: number, y: number) {
   const f = FASTENERS[key];
@@ -125,6 +164,9 @@ export function AddPanel() {
             </button>
           ))}
         </div>
+      </Section>
+      <Section title="Magic boxes">
+        <MagicBoxes x={cx} y={cy} />
       </Section>
       <Section title="Living modules">
         <div className="module-grid">

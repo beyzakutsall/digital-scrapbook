@@ -7,6 +7,7 @@ import { assetsRepo, journalsRepo } from '../storage/repo';
 import { toSpreadCopy } from '../model/migrate';
 import * as ART from './art';
 import * as FL from './flowers';
+import { MAGIC_EXAMPLES } from '../magic/examples';
 
 const W = 1240, H = 1754;
 
@@ -375,6 +376,34 @@ function lightsSpread(): Page {
   return p;
 }
 
+/** Magic boxes: sandboxed mini interactions — the endless kind. */
+function magicSpread(): Page {
+  const p = newPage({ texture: 'dotgrid', color: '#fbf6ee', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'watercolor', color: '#eef3f6' };
+  const R = W;
+  const box = (id: string, x: number, y: number, scale = 1) => {
+    const m = MAGIC_EXAMPLES.find((e) => e.id === id)!;
+    const l = moduleLayer('magicbox', x, y, m.w * scale, m.h * scale, { title: m.title, code: m.code, state: {}, light: !!m.light });
+    l.name = m.title;
+    return l;
+  };
+  const hint = text('every box is a tiny program — ask Claude for a new one:\nEdit → tap a box → “Copy a prompt for Claude”', W, 1660, 40, 'Patrick Hand', '#6f6254', 1900);
+  hint.h = 120;
+  p.layers.push(
+    text('magic boxes', 620, 150, 110, 'Pacifico', '#7c2d12', 1000),
+    box('bubblewrap', 620, 560),
+    text('pop them all ↑ (double-tap for a fresh sheet)', 620, 830, 42, 'Caveat', '#6f6254', 900),
+    box('confetti', 620, 1260, 0.85),
+    box('fireflies', R + 310, 560, 0.95),
+    box('dandelion', R + 900, 560, 0.85),
+    text('tap the jar · swipe the dandelion', R + 600, 920, 42, 'Caveat', '#6f6254', 900),
+    box('rainwindow', R + 620, 1300, 0.85),
+    text('wipe the fog with your finger', R + 620, 1590, 40, 'Caveat', '#3b5a73', 800),
+    hint,
+  );
+  return p;
+}
+
 /** The Showcase as a two-page book (the default since the book update). */
 export async function createShowcaseBook(): Promise<Journal> {
   await ensureAssets();
@@ -387,7 +416,7 @@ export async function createShowcaseBook(): Promise<Journal> {
   };
   const book = toSpreadCopy(single);
   book.title = 'Showcase book';
-  book.pages.unshift(bouquetSpread(), lightsSpread());
+  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread());
   await journalsRepo.save(book);
   return book;
 }

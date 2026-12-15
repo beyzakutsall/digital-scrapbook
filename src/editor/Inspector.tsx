@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
-import type { BlendMode, ImageLayer, Layer, MaskShape, PhotoFilter, PhotoFrame, ShapeLayer, TextLayer } from '../model/types';
+import type { BlendMode, ImageLayer, Layer, MaskShape, ModuleLayer, PhotoFilter, PhotoFrame, ShapeLayer, TextLayer } from '../model/types';
+import { CLAUDE_PROMPT } from '../magic/examples';
 import { FONTS, dropPoint, type FontCat } from '../model/factory';
 import { LOOKS } from '../render/textLooks';
 import { newSeed } from '../lib/geometry';
@@ -43,6 +44,29 @@ function FontPicker({ value, custom, sample, onPick }: { value: string; custom: 
         ))}
       </div>
     </div>
+  );
+}
+
+function MagicBoxProps({ l }: { l: ModuleLayer }) {
+  const [code, setCode] = useState(String(l.config.code ?? ''));
+  const s = useStore.getState();
+  const set = (patch: Record<string, unknown>) => s.updateLayer(l.id, (x) => { if (x.kind === 'module') x.config = { ...x.config, ...patch }; });
+  return (
+    <Section title="Magic box">
+      <label className="field"><span className="field-label">Name</span>
+        <input value={String(l.config.title ?? '')} onChange={(e) => set({ title: e.target.value })} />
+      </label>
+      <p className="hint">Ask Claude for any interaction: copy the prompt, add what you want at the end, then paste Claude’s code here. It runs sealed off from the rest of the app.</p>
+      <button className="btn subtle" onClick={async () => {
+        try { await navigator.clipboard.writeText(CLAUDE_PROMPT); s.notify('Prompt copied — paste it into a chat with Claude'); } catch { s.notify('Could not copy'); }
+      }}>Copy a prompt for Claude</button>
+      <textarea className="code-edit" rows={10} spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="<canvas>…</canvas><script>…</script>" />
+      <div className="row gap">
+        <button className="btn subtle" onClick={async () => { try { setCode(await navigator.clipboard.readText()); } catch { s.notify('Long-press the box → Paste'); } }}>Paste</button>
+        <button className="btn primary" onClick={() => { set({ code, state: {} }); s.notify('Magic box updated ✦'); }}>Run this code</button>
+      </div>
+      <label className="check"><input type="checkbox" checked={l.config.light === true} onChange={(e) => set({ light: e.target.checked })} /> Glows in the dark (lights-off reading)</label>
+    </Section>
   );
 }
 
@@ -185,6 +209,7 @@ export function Inspector() {
           )}
         </Section>
       )}
+      {l.kind === 'module' && l.moduleId === 'magicbox' && <MagicBoxProps l={l} />}
       <InteractionsSection layer={l} />
       <Section title="Look">
         <Slider label="Opacity" value={l.opacity} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => live({ opacity: v })} />

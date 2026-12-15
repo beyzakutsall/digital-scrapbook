@@ -150,15 +150,19 @@ export function BookReader() {
   const startFlip = (lo: number, a: number, twist: number): FlipState => {
     const f: FlipState = { lo, a, twist, ready: false, drag: null, anim: null };
     flip.current = f;
-    void setupFor(lo).then((setup) => {
+    const giveUp = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('pages not ready')), 9000));
+    void Promise.race([setupFor(lo), giveUp]).then((setup) => {
       if (flip.current !== f || !stage.current) return;
       stage.current.beginFlip(setup);
       f.ready = true;
       if (f.anim) f.anim.t0 = performance.now();   // the turn starts when the pages are ready
       setFlipping(true);
     }).catch((e) => {
-      console.error('flip', e);
-      if (flip.current === f) flip.current = null;
+      console.warn('flip', e);
+      if (flip.current !== f) return;
+      // couldn't picture the pages: turn without the animation rather than getting stuck
+      flip.current = null;
+      if (f.anim) setPos(f.anim.to > Math.PI / 2 ? f.lo + 1 : f.lo);
     });
     return f;
   };

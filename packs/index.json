@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "magic": [
+    { "id": "windchime", "title": "Wind chime", "icon": "🎐", "w": 520, "h": 620, "file": "magic/windchime.html" }
+  ]
+}

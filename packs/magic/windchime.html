@@ -1,0 +1,38 @@
+<canvas id="c"></canvas>
+<script>
+// Wind chime: tap a tube to ring it, tilt the tablet to make them sway.
+const c = document.getElementById('c'), g = c.getContext('2d');
+const W = scrapbook.width, H = scrapbook.height;
+c.width = W; c.height = H; c.style.width = '100%'; c.style.height = '100%';
+const N = 6, tubes = [];
+for (let i = 0; i < N; i++) tubes.push({ x: W * (0.2 + 0.6 * i / (N - 1)), len: H * (0.62 - Math.abs(i - (N - 1) / 2) * 0.06), a: 0, v: 0, glow: 0 });
+let tilt = { x: 0, y: 0 };
+scrapbook.on('tilt', (t) => (tilt = t));
+c.onpointerdown = (e) => {
+  const b = c.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W;
+  let best = 0, d = 1e9;
+  tubes.forEach((t, i) => { const dd = Math.abs(t.x - px); if (dd < d) { d = dd; best = i; } });
+  const t = tubes[best];
+  t.v += (Math.random() > 0.5 ? 1 : -1) * 0.06; t.glow = 1;
+  scrapbook.sound('ring', { pitch: 1.6 - best * 0.12, volume: 0.6 });
+  scrapbook.haptic('light');
+};
+(function loop() {
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#8a6a43'; g.fillRect(W * 0.12, H * 0.08, W * 0.76, H * 0.035);
+  tubes.forEach((t, i) => {
+    t.v += (-t.a * 0.02 + tilt.x * 0.002 + (Math.random() - 0.5) * 0.0015);
+    t.v *= 0.985; t.a += t.v; t.glow *= 0.96;
+    const top = H * 0.115;
+    g.save(); g.translate(t.x, top); g.rotate(t.a);
+    g.strokeStyle = '#c9b79c'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, H * 0.08); g.stroke();
+    const gr = g.createLinearGradient(-W * 0.025, 0, W * 0.025, 0);
+    gr.addColorStop(0, '#9aa3ab'); gr.addColorStop(0.4, '#f4f6f8'); gr.addColorStop(1, '#6c757c');
+    g.fillStyle = gr; g.fillRect(-W * 0.022, H * 0.08, W * 0.044, t.len);
+    if (t.glow > 0.02) { g.fillStyle = `rgba(255,240,200,${t.glow * 0.5})`; g.fillRect(-W * 0.03, H * 0.08, W * 0.06, t.len); }
+    g.restore();
+  });
+  g.fillStyle = '#c0573e'; g.beginPath(); g.arc(W / 2, H * 0.86, W * 0.035, 0, 7); g.fill();
+  requestAnimationFrame(loop);
+})();
+</script>
