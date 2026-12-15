@@ -15,3 +15,4 @@
 | Flaps show a real paper back side; shared items filed by source app (Canva / Pinterest) | ✅ |
 | SVG / audio assets served as blob URLs on device (correct MIME) | ✅ |
 | MORNING_REPORT.md | ✅ |
+| Music box module + showcase page 8; cover photo picker | ✅ |

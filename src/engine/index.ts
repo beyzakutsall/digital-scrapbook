@@ -3,6 +3,7 @@ import './behaviors';
 import './modules/aquarium';
 import './modules/lavalamp';
 import './modules/snowglobe';
+import './modules/musicbox';
 
 export { Runtime } from './runtime';
 export { listBehaviors, getBehavior } from './behaviors';

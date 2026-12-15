@@ -19,11 +19,12 @@ Defteri aç → ortadaki sayfaya dokun ya da 📖 **Read** ile kitap gibi oku (s
 | 5 · little secrets | Pembe kapağı kaldır, mektubu zarftan yukarı çek, holografik kuponu kazı, lav lambasına dokun, kalbi soy |
 | 6 · The Studio | Edit → fotoğrafa dokun → ⚙ → **✂︎ Remove background** (tamamen tablette, internetsiz). "Cut out + sticker border" beyaz kenarlı sticker yapar |
 | 7 · let it snow | Kar küresinin üstünde parmağını gezdir ya da tableti salla |
+| 8 · a little music box | Altın kolu daire çizerek çevir (ya da dokun) → melodi çalar, yıldız dans eder (sesi aç) |
 
 ## Bu gece yapılanlar
 - **Stüdyo:** serbest tuval, iki parmakla zoom/döndürme, kalem modu & avuç içi reddi, katmanlar/gruplama/kilitleme, karışım modları, kesim maskeleri (kalp, yırtık kâğıt, pul…), gölge, el yazısı fontları + kendi fontunu ekleme, kavisli yazı, washi bant, paletler + fotoğraftan palet + damlalık, kâğıt dokuları ve yırtık kenarlar, kapak tasarımı, 3B sayfa yelpazesi, sayfa çevirme, geri al/yinele, **.zip yedekleme/geri yükleme**.
 - **Envanter:** klasörler + etiketler + arama, çevrimdışı arka plan silme, die-cut sticker üretici.
-- **Etkileşim motoru:** kanallar (bir çekme ipi birden çok şeyi yönetir), yay fiziği, çizilmiş yol takibi, parçacıklar, jiroskop. Davranışlar: çekme ipi, yol takibi, belirme/parlama, döndürme, menteşeli kapak, 2.5D pop-up, paralaks, sürekli hareket, konfeti, soyulabilir sticker, kazı-kazan, ses/sesli not, shaker. Modüller: akvaryum, lav lambası, kar küresi.
+- **Etkileşim motoru:** kanallar (bir çekme ipi birden çok şeyi yönetir), yay fiziği, çizilmiş yol takibi, parçacıklar, jiroskop. Davranışlar: çekme ipi, yol takibi, belirme/parlama, döndürme, menteşeli kapak, 2.5D pop-up, paralaks, sürekli hareket, konfeti, soyulabilir sticker, kazı-kazan, ses/sesli not, shaker. Modüller: akvaryum, lav lambası, kar küresi, müzik kutusu.
 - Herhangi bir katmana Edit → ⚙ → **Interactive → + Add interaction** ile davranış ekleyebilirsin; "Follow a path" için **✎ Draw path** ile sayfaya dokunarak yol çiz.
 
 ## Canva & Pinterest (istediğin gibi)
@@ -37,4 +38,4 @@ Defteri aç → ortadaki sayfaya dokun ya da 📖 **Read** ile kitap gibi oku (s
 ## Bilinen sınırlar / sonraki adımlar
 - APK kişisel imzalı (Play Store değil). İmza anahtarı repoda; yalnızca senin tabletine kurulum için.
 - Arka plan silme ilk kullanımda modeli yüklerken ~5–15 sn sürer, sonrası hızlı.
-- Yeni bir interaktif modül (müzik kutusu, Polaroid kamera, origami kalp katlama…) istersen bana adını söylemen yeterli: her biri tek bir eklenti dosyası.
+- Yeni bir interaktif modül (Polaroid kamera, origami kalp katlama…) istersen bana adını söylemen yeterli: her biri tek bir eklenti dosyası.

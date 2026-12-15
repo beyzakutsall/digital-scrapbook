@@ -265,13 +265,27 @@ function winter(): Page {
   return p;
 }
 
+function musicBox(): Page {
+  const p = page('linen', '#f6e8ec', 'deckle');
+  const mb = moduleLayer('musicbox', W / 2, 820, 900, 840);
+  mb.shadow = { x: 0, y: 18, blur: 30, color: 'rgba(60,30,40,.25)' };
+  p.layers.push(
+    text('a little music box', W / 2, 210, 96, 'Homemade Apple', '#7a3e5a', 1100),
+    tape(300, 380, -14, '#fad2e1'),
+    mb,
+    text('turn the golden crank in circles (or just tap) ♪', W / 2, 1380, 48, 'Caveat', '#7a3e5a', 1000),
+    text('sound on!', W / 2, 1470, 40, 'Patrick Hand', '#6f6254', 600),
+  );
+  return p;
+}
+
 export async function createShowcase(): Promise<Journal> {
   await ensureAssets();
   const now = Date.now();
   const j: Journal = {
     id: uid(), title: 'Showcase', pageW: W, pageH: H,
     cover: { material: 'velvet', color: '#2a3156', title: 'Showcase ✦', titleFont: 'Homemade Apple', titleColor: '#f6e7b0', strap: true },
-    pages: [welcome(), christmas(), bouquet(), aquarium(), secrets(), studio(), winter()],
+    pages: [welcome(), christmas(), bouquet(), aquarium(), secrets(), studio(), winter(), musicBox()],
     createdAt: now, updatedAt: now,
   };
   await journalsRepo.save(j);

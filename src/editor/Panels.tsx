@@ -3,6 +3,7 @@ import { useStore } from '../state/store';
 import type { CoverSpec, Palette, PaperSpec, ShapeType } from '../model/types';
 import { BUILTIN_PALETTES, FONTS, shapeLayer, textLayer, uid } from '../model/factory';
 import { PAPER_PRESETS } from '../lib/paper';
+import { importImage, pickFiles } from '../lib/assets';
 import { newSeed } from '../lib/geometry';
 import { ColorField } from './ColorField';
 import { Section, Segmented, Select, Sheet } from '../ui/controls';
@@ -250,6 +251,15 @@ export function CoverPanel() {
       <ColorField label="Cover colour" value={c.color} onChange={(v) => set({ color: v })} />
       <Select label="Title font" value={c.titleFont} options={FONTS.map((f) => ({ value: f.family, label: f.label }))} onChange={(v) => set({ titleFont: v })} />
       <ColorField label="Title colour" value={c.titleColor} onChange={(v) => set({ titleColor: v })} />
+      <div className="row gap">
+        <button className="btn subtle" onClick={async () => {
+          const [f] = await pickFiles('image/*', false);
+          if (!f) return;
+          const meta = await importImage(f, f.name, 'local', 'Photos');
+          set({ imageAssetId: meta.id });
+        }}>Cover photo…</button>
+        {c.imageAssetId && <button className="btn subtle" onClick={() => set({ imageAssetId: undefined })}>Remove photo</button>}
+      </div>
       <label className="field check">
         <input type="checkbox" checked={!!c.strap} onChange={(e) => set({ strap: e.target.checked })} />
         <span>Elastic strap</span>
