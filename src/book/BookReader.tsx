@@ -266,6 +266,7 @@ export function BookReader() {
     let raf = 0;
     let prev = performance.now();
     let skip = false;
+    let cleared = false;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const st = stage.current;
@@ -289,8 +290,13 @@ export function BookReader() {
         const tx = f.lo === -1 ? -(W / 2) * (1 - f.a / Math.PI) : 0;
         if (stageEl.current) stageEl.current.style.transform = `translateX(${tx}px)`;
       }
-      if ((f && f.ready) || st.hasPopups) st.render(dt);
-      else if (!f) st.renderer.clear();
+      if ((f && f.ready) || st.hasPopups) {
+        st.render(dt);
+        cleared = false;
+      } else if (!f && !cleared) {
+        st.renderer.clear();   // nothing to draw: clear once, then idle
+        cleared = true;
+      }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);

@@ -1,8 +1,8 @@
 // Builds the pre-loaded "Showcase" journal: a playable tour of everything the
 // app can do. Safe to run again (assets use fixed ids; a fresh journal is made).
 
-import { groupLayer, imageLayer, newPage, shapeLayer, textLayer, uid } from '../model/factory';
-import type { AssetMeta, BehaviorSpec, Journal, Layer, ModuleLayer, Page, Popup, PopupPiece } from '../model/types';
+import { groupLayer, imageLayer, inkLayer, newPage, shapeLayer, textLayer, uid } from '../model/factory';
+import type { AssetMeta, BehaviorSpec, Journal, Layer, ModuleLayer, Page, Popup, PopupPiece, Stroke, TextLayer } from '../model/types';
 import { assetsRepo, journalsRepo } from '../storage/repo';
 import { toSpreadCopy } from '../model/migrate';
 import * as ART from './art';
@@ -404,6 +404,110 @@ function magicSpread(): Page {
   return p;
 }
 
+// ---- pens & lettering ----------------------------------------------------------------
+
+type P = [number, number, number];
+const flat = (pts: P[]) => pts.flatMap(([x, y, p]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(p * 100) / 100]);
+const stroke = (pen: Stroke['pen'], pts: P[], color: string, size: number, extra: Partial<Stroke> = {}): Stroke =>
+  ({ id: uid(), pen, color, size, opacity: penOpacity[pen] ?? 1, pts: flat(pts), seed: Math.floor(pts.length * 977 + size * 31), ...extra });
+const penOpacity: Partial<Record<Stroke['pen'], number>> = { highlighter: 0.42, watercolor: 0.32, marker: 0.9, spray: 0.85 };
+const press = (t: number) => 0.35 + 0.6 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+
+function heartPts(cx: number, cy: number, k: number): P[] {
+  const out: P[] = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = (i / 120) * Math.PI * 2;
+    out.push([cx + 16 * Math.sin(t) ** 3 * k, cy - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * k, press(i / 120)]);
+  }
+  return out;
+}
+function starPts(cx: number, cy: number, r: number): P[] {
+  const out: P[] = [];
+  for (let i = 0; i <= 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI * 4) / 5;
+    const x0 = cx + Math.cos(a) * r, y0 = cy + Math.sin(a) * r;
+    const a1 = -Math.PI / 2 + ((i + 1) * Math.PI * 4) / 5;
+    for (let k = 0; k < 8 && i < 10; k++) out.push([x0 + (cx + Math.cos(a1) * r - x0) * (k / 8), y0 + (cy + Math.sin(a1) * r - y0) * (k / 8), 0.7]);
+  }
+  return out;
+}
+function spiralPts(cx: number, cy: number, r: number): P[] {
+  const out: P[] = [];
+  for (let i = 0; i <= 160; i++) {
+    const t = i / 160, a = t * Math.PI * 7;
+    out.push([cx + Math.cos(a) * r * t, cy + Math.sin(a) * r * t, press(t)]);
+  }
+  return out;
+}
+function loopsPts(x0: number, y: number, w: number, n: number, r: number): P[] {
+  const out: P[] = [];
+  for (let i = 0; i <= n * 40; i++) {
+    const t = i / (n * 40), a = t * n * Math.PI * 2;
+    out.push([x0 + t * w - Math.sin(a) * r * 0.9, y - (1 - Math.cos(a)) * r, press(t) * (0.6 + 0.4 * Math.abs(Math.sin(a / 2)))]);
+  }
+  return out;
+}
+function wavePts(x0: number, y: number, w: number, amp: number, waves: number): P[] {
+  const out: P[] = [];
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80;
+    out.push([x0 + t * w, y + Math.sin(t * Math.PI * 2 * waves) * amp, press(t)]);
+  }
+  return out;
+}
+
+/** Pens and lettering: a sampler of inks (rainbow ones too) and text looks. */
+function pensSpread(): Page {
+  const p = newPage({ texture: 'grid', color: '#fbfaf5', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'kraft', color: '#d9bf94' };
+  const R = W;
+  const strokes: Stroke[] = [
+    stroke('highlighter', wavePts(170, 230, 760, 4, 0.5), '#ffe066', 46),
+    stroke('brush', heartPts(330, 640, 11), '#e2508c', 16, { rainbow: 'length', hue: 330 }),
+    stroke('glitter', spiralPts(820, 620, 150), '#c9a24a', 10),
+    stroke('neon', starPts(330, 1060, 150), '#3fd5ff', 7),
+    stroke('calligraphy', loopsPts(560, 1100, 520, 5, 70), '#1f3a68', 18),
+    stroke('watercolor', wavePts(150, 1380, 900, 30, 1.5), '#5b8def', 40),
+    stroke('gel', wavePts(150, 1480, 900, 20, 3), '#2b2b2b', 18, { rainbow: 'bands' }),
+    stroke('crayon', wavePts(150, 1580, 420, 12, 2), '#f08a5d', 16),
+    stroke('chalk', wavePts(620, 1580, 420, 12, 2), '#6aa84f', 18),
+    stroke('stitch', [[R + 120, 1560, 0.6], [R + 1120, 1560, 0.6]], '#c0392b', 6),
+    stroke('spray', wavePts(R + 160, 1660, 900, 10, 1), '#8a6ad6', 46),
+    stroke('marker', loopsPts(R + 200, 1200, 820, 3, 50), '#2e7d6b', 14, { rainbow: 'live', hue: 120 }),
+  ];
+  const ink = inkLayer(2 * W, H, strokes);
+  ink.name = 'Pen sampler';
+  const look = (t: TextLayer, lk: Partial<TextLayer>) => Object.assign(t, lk);
+  const title = text('pens & letters', 560, 180, 110, 'Dancing Script', '#7c2d12', 1000);
+  title.name = 'showcase-pens';
+  p.layers.push(
+    title,
+    ink,
+    text('rainbow ink changes colour as you write', 560, 905, 40, 'Patrick Hand', '#6f6254', 900),
+    look(text('ETİKET', R + 330, 230, 64, 'Courier Prime', '#ffffff', 420), { look: 'label', background: '#c0392b', weight: 700, letterSpacing: 4 }),
+    look(text('bugün çok güzeldi', R + 820, 250, 52, 'Special Elite', '#2b2b2b', 560), { look: 'typewriter', background: '#fbf7ec' }),
+    look(text('WOW', R + 300, 470, 96, 'Abril Fatface', '#1d1d1d', 380), { look: 'ransom' }),
+    look(text('ONAYLANDI', R + 820, 480, 80, 'Bebas Neue', '#b4321f', 560), { look: 'stamp', letterSpacing: 3 }),
+    look(text('İstanbul', R + 330, 720, 60, 'Patrick Hand', '#3b2f2f', 420), { look: 'washi', background: '#f7c6d4' }),
+    look(text('yay!', R + 830, 720, 110, 'Shrikhand', '#f6e7b0', 500), { look: 'retro', background: '#e2508c' }),
+    look(text('gökkuşağı', R + 330, 960, 76, 'Bungee', '#3b2f2f', 560), { look: 'rainbow' }),
+    look(text('ışıltı', R + 830, 960, 90, 'Abril Fatface', '#c9a24a', 500), { look: 'glitter' }),
+    look(text('önemli not', R + 600, 1400, 56, 'Kalam', '#2b2b2b', 700), { look: 'highlight', background: '#ffe066' }),
+  );
+  return p;
+}
+
+/** Adds spreads that came with later updates to an existing Showcase book, keeping her changes. */
+export async function upgradeShowcaseBook(j: Journal): Promise<boolean> {
+  const has = j.pages.some((pg) => pg.layers.some((l) => l.name === 'showcase-pens'));
+  if (has || !j.layout || j.layout !== 'spread') return false;
+  await ensureAssets();
+  j.pages.splice(Math.min(3, j.pages.length), 0, pensSpread());
+  j.updatedAt = Date.now();
+  await journalsRepo.save(j);
+  return true;
+}
+
 /** The Showcase as a two-page book (the default since the book update). */
 export async function createShowcaseBook(): Promise<Journal> {
   await ensureAssets();
@@ -416,7 +520,7 @@ export async function createShowcaseBook(): Promise<Journal> {
   };
   const book = toSpreadCopy(single);
   book.title = 'Showcase book';
-  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread());
+  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread());
   await journalsRepo.save(book);
   return book;
 }

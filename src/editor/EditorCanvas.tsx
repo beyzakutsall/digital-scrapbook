@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, type View } from '../state/store';
-import { canvasW, textLayer, uid } from '../model/factory';
+import { canvasW, shapeLayer, textLayer, uid } from '../model/factory';
 import type { Layer, Stroke, TextLayer, Transform } from '../model/types';
 import { drawStroke, strokesNear } from '../ink/draw';
 import { cutLayer, tearLayer } from '../lib/scissors';
@@ -26,7 +26,8 @@ type Gesture =
   | { kind: 'pinch-layer'; id: string; mid0: Pt; d0: number; a0: number; t0: Transform; dirty: boolean }
   | { kind: 'ink'; pointerId: number; stroke: Stroke }
   | { kind: 'erase'; pointerId: number; dirty: boolean }
-  | { kind: 'scissor'; pointerId: number; pts: [number, number][]; travel: number; last: Pt };
+  | { kind: 'scissor'; pointerId: number; pts: [number, number][]; travel: number; last: Pt }
+  | { kind: 'tapePull'; pointerId: number; a: Pt; b: Pt; color: string };
 
 const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
 const angle = (a: Pt, b: Pt) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
@@ -155,7 +156,7 @@ export function EditorCanvas() {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
     const gs = gesture.current;
-    if (gs.kind !== 'ink' && gs.kind !== 'scissor') return;
+    if (gs.kind !== 'ink' && gs.kind !== 'scissor' && gs.kind !== 'tapePull') return;
     const st = useStore.getState();
     const v = st.view, j = st.journal!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -163,6 +164,25 @@ export function EditorCanvas() {
     g.rotate((v.rotation * Math.PI) / 180);
     g.scale(v.zoom, v.zoom);
     g.translate(-canvasW(j) / 2, -j.pageH / 2);
+    if (gs.kind === 'tapePull') {
+      const len = Math.hypot(gs.b.x - gs.a.x, gs.b.y - gs.a.y);
+      g.save();
+      g.translate(gs.a.x, gs.a.y);
+      g.rotate(Math.atan2(gs.b.y - gs.a.y, gs.b.x - gs.a.x));
+      g.globalAlpha = 0.78;
+      g.fillStyle = gs.color;
+      g.beginPath();
+      g.moveTo(0, -45);
+      for (let i = 0; i <= 8; i++) g.lineTo(len + (i % 2 ? 6 : -2), -45 + i * 11.25);
+      g.lineTo(0, 45);
+      for (let i = 8; i >= 0; i--) g.lineTo(i % 2 ? -6 : 2, -45 + i * 11.25);
+      g.fill();
+      g.globalAlpha = 0.35;
+      g.fillStyle = '#ffffff';
+      for (let x = 10; x < len; x += 36) g.fillRect(x, -45, 14, 90);
+      g.restore();
+      return;
+    }
     if (gs.kind === 'scissor') {
       const tear = st.scissors?.mode === 'tear';
       const pts = tear && gs.pts.length > 1 ? [gs.pts[0], gs.pts[gs.pts.length - 1]] : gs.pts;
@@ -242,6 +262,16 @@ export function EditorCanvas() {
       gesture.current = { kind: 'scissor', pointerId: e.pointerId, pts: [[p0.x, p0.y]], travel: 0, last: { x: e.clientX, y: e.clientY } };
       tapInfo.current = null;
       queueOverlay();
+      return;
+    }
+
+    if (s.tool === 'tape' && !(s.settings.stylusOnly && e.pointerType === 'touch')) {
+      const p0 = toPage(e.clientX, e.clientY);
+      const colors = ['#f7c6d4', '#cddafd', '#fdf0c4', '#cfe8d0', '#e9d3a6', '#e5d4f5'];
+      gesture.current = { kind: 'tapePull', pointerId: e.pointerId, a: p0, b: p0, color: colors[Math.floor(Math.random() * colors.length)] };
+      tapInfo.current = null;
+      play('tape', { volume: 0.7 });
+      haptic('tick');
       return;
     }
 
@@ -381,6 +411,11 @@ export function EditorCanvas() {
       eraseAt(g, e.clientX, e.clientY);
       return;
     }
+    if (g.kind === 'tapePull' && g.pointerId === e.pointerId) {
+      g.b = toPage(e.clientX, e.clientY);
+      queueOverlay();
+      return;
+    }
     if (g.kind === 'scissor' && g.pointerId === e.pointerId) {
       const q = toPage(e.clientX, e.clientY);
       g.pts.push([q.x, q.y]);
@@ -497,6 +532,21 @@ export function EditorCanvas() {
     }
     if (g.kind === 'erase') {
       gesture.current = { kind: 'none' };
+      return;
+    }
+    if (g.kind === 'tapePull') {
+      gesture.current = { kind: 'none' };
+      queueOverlay();
+      const len = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y);
+      if (len < 40) return;
+      const t = shapeLayer('tape', (g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2, g.color);
+      t.w = len + 24;
+      t.h = 92;
+      t.t.rotation = (Math.atan2(g.b.y - g.a.y, g.b.x - g.a.x) * 180) / Math.PI;
+      s.addLayer(t);
+      useStore.setState({ tool: 'tape', selection: [] });
+      play('tapeRip', { pitch: 0.9 + Math.random() * 0.2 });
+      haptic('light');
       return;
     }
     if (g.kind === 'scissor') {

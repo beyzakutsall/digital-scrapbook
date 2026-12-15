@@ -181,6 +181,10 @@ export function Editor() {
               onClick={() => { if (tool === 'draw' || tool === 'erase') s.setTool('select'); else { s.select([]); s.setTool('draw'); } }}>
               <Icon name="brush" /><small>Draw</small>
             </button>
+            <button className={`rail-btn ${tool === 'tape' ? 'on' : ''}`}
+              onClick={() => { if (tool === 'tape') s.setTool('select'); else { s.select([]); s.setTool('tape'); s.notify('Pull a strip of tape across the page'); } }}>
+              <Icon name="tape" /><small>Tape</small>
+            </button>
             <button className={`rail-btn ${tool === 'text' ? 'on' : ''}`}
               onClick={() => { if (tool === 'text') s.setTool('select'); else { s.select([]); s.setTool('text'); s.notify('Tap the page where the words should go'); } }}>
               <Icon name="font" /><small>Text</small>

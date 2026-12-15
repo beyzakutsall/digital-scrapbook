@@ -45,6 +45,7 @@ const P: Record<string, string> = {
   bulb: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   popup: 'M2 20l10-4 10 4M12 16V4M7 9l5-5 5 5',
+  tape: 'M3 8l14-5 4 9-14 5zM6 9l1 3M10 7l1 3M14 6l1 3',
   eraser: 'M16 3l5 5-11 11H5l-3-3L13 5M9 9l6 6M5 19h15',
   wand: 'M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M3 21l9-9M12.2 6.2L11 5',
 };

@@ -6,7 +6,7 @@ import { rot } from '../lib/geometry';
 import type { Blade } from '../lib/scissors';
 import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
 
-export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase' | 'text';
+export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase' | 'text' | 'tape';
 export type Mode = 'edit' | 'play';
 export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector' | 'popups' | 'import';
 
@@ -165,7 +165,21 @@ export const useStore = create<State & Actions>((set, get) => {
       const [palettes, settings] = await Promise.all([palettesRepo.list(), settingsRepo.load()]);
       set({ palettes, settings });
       await get().refreshLibrary();
-      if (!settings.showcaseMade || settings.showcaseVersion < 4) {
+      if (settings.showcaseMade && settings.showcaseVersion === 4) {
+        // newer spreads go into the existing Showcase book, keeping any changes made to it
+        try {
+          const { upgradeShowcaseBook } = await import('../showcase/showcase');
+          for (const j of get().library) {
+            if (j.title !== 'Showcase book') continue;
+            const full = await journalsRepo.load(j.id);
+            if (full) await upgradeShowcaseBook(full);
+          }
+          get().updateSettings({ showcaseVersion: 5 });
+          await get().refreshLibrary();
+        } catch (e) {
+          console.warn('showcase upgrade', e);
+        }
+      } else if (!settings.showcaseMade || settings.showcaseVersion < 4) {
         const { createShowcaseBook } = await import('../showcase/showcase');
         try {
           // replace an older, untouched Showcase book instead of adding a second one
@@ -176,7 +190,7 @@ export const useStore = create<State & Actions>((set, get) => {
             }
           }
           await createShowcaseBook();
-          get().updateSettings({ showcaseMade: true, showcaseVersion: 4 });
+          get().updateSettings({ showcaseMade: true, showcaseVersion: 5 });
           await get().refreshLibrary();
         } catch (e) {
           console.error('showcase', e);
