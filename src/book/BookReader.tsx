@@ -17,6 +17,7 @@ import { angleForEdgeX } from './curl';
 import { snapshotPage, splitSpread } from '../render/snapshot';
 import { play } from '../fx/sound';
 import { haptic } from '../fx/haptics';
+import { holesFor } from '../lib/windows';
 
 const BEND = 0.9;
 
@@ -38,6 +39,18 @@ const halves = (c: HTMLCanvasElement) => {
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/** A page picture shown under the live spread (seen through its windows). */
+function SnapHalf({ c, style }: { c: HTMLCanvasElement; style: React.CSSProperties }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.width = c.width;
+    el.height = c.height;
+    el.getContext('2d')!.drawImage(c, 0, 0);
+  }, [c]);
+  return <canvas ref={ref} style={{ position: 'absolute', top: 0, ...style }} />;
+}
 
 export function BookReader() {
   const journal = useStore((s) => s.journal)!;
@@ -116,7 +129,25 @@ export function BookReader() {
   }, [pos]);
 
   // ---- snapshots ------------------------------------------------------------------
-  const snap = (i: number) => snapshotPage(journal.pages[i], journal.pageW * 2, journal.pageH, snapScale).then(halves);
+  const snap = (i: number) =>
+    snapshotPage(journal.pages[i], journal.pageW * 2, journal.pageH, snapScale, holesFor(journal.pages, i, journal.pageW)).then(halves);
+
+  // what shows through windows cut in this spread: the next right page / the previous left page
+  const [under, setUnder] = useState<{ left?: HTMLCanvasElement; right?: HTMLCanvasElement }>({});
+  const holes = pos >= 0 ? holesFor(journal.pages, pos, journal.pageW) : [];
+  useEffect(() => {
+    setUnder({});
+    if (pos < 0) return;
+    let alive = true;
+    if ((journal.pages[pos]?.windows ?? []).length && pos + 1 <= last) {
+      void snap(pos + 1).then(([, r]) => alive && setUnder((u) => ({ ...u, right: r }))).catch(() => undefined);
+    }
+    if ((journal.pages[pos - 1]?.windows ?? []).length) {
+      void snap(pos - 1).then(([l]) => alive && setUnder((u) => ({ ...u, left: l }))).catch(() => undefined);
+    }
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, journal.pages, snapScale]);
   const coverCache = useRef<{ key: unknown; c: Promise<HTMLCanvasElement> } | null>(null);
   const coverSnap = () => {
     if (coverCache.current?.key === journal.cover && coverEl.current) return coverCache.current.c;
@@ -346,8 +377,17 @@ export function BookReader() {
           )}
           {spread && (
             <div className="bk-spread" style={{ visibility: flipping ? 'hidden' : 'visible' }}>
-              <div style={{ transform: `scale(${k})`, transformOrigin: '0 0', width: journal.pageW * 2, height: journal.pageH }}>
-                <PageView page={spread} w={journal.pageW * 2} h={journal.pageH} env={env} clip />
+              {/* until the picture is ready, the paper colour of the page behind shows through */}
+              {(journal.pages[pos - 1]?.windows ?? []).length > 0 && !under.left && (
+                <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, background: journal.pages[pos - 1].paper.color }} />
+              )}
+              {(spread.windows ?? []).length > 0 && !under.right && journal.pages[pos + 1] && (
+                <div style={{ position: 'absolute', left: W, top: 0, width: W, height: H, background: (journal.pages[pos + 1].paperRight ?? journal.pages[pos + 1].paper).color }} />
+              )}
+              {under.left && <SnapHalf c={under.left} style={{ left: 0, width: W, height: H }} />}
+              {under.right && <SnapHalf c={under.right} style={{ left: W, width: W, height: H }} />}
+              <div style={{ transform: `scale(${k})`, transformOrigin: '0 0', width: journal.pageW * 2, height: journal.pageH, position: 'relative' }}>
+                <PageView page={spread} w={journal.pageW * 2} h={journal.pageH} env={env} clip holes={holes} />
               </div>
               {(journal.binding ?? 'stitched') === 'stitched' && <div className="bk-stitch" style={{ height: H }} />}
             </div>

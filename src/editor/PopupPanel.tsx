@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
-import type { AssetMeta, Popup, PopupPiece } from '../model/types';
+import type { AssetMeta, Popup, PopupPiece, WindowCut } from '../model/types';
 import { uid } from '../model/factory';
 import { assetsRepo } from '../storage/repo';
 import { useAssetUrl } from '../lib/assets';
@@ -141,6 +141,62 @@ function PieceRow({ p, on, onClick }: { p: PopupPiece; on: boolean; onClick: () 
   );
 }
 
+const WINDOW_SHAPES: { shape: WindowCut['shape']; label: string }[] = [
+  { shape: 'circle', label: '◯' }, { shape: 'heart', label: '♡' }, { shape: 'arch', label: '⌒' }, { shape: 'rect', label: '▢' }, { shape: 'star', label: '☆' },
+];
+
+/** Peek-through windows cut in the right-hand page. */
+function WindowsSection() {
+  const journal = useStore((s) => s.journal)!;
+  const pageIndex = useStore((s) => s.pageIndex);
+  const wins = journal.pages[pageIndex].windows ?? [];
+  const [sel, setSel] = useState<string | null>(wins[0]?.id ?? null);
+  const s = useStore.getState();
+  const W = journal.pageW, H = journal.pageH;
+  const cur = wins.find((w) => w.id === sel) ?? null;
+  const edit = (patch: Partial<WindowCut>, snapshot = false) => s.mutate((j) => {
+    const w = j.pages[pageIndex].windows?.find((x) => x.id === sel);
+    if (w) Object.assign(w, patch);
+  }, snapshot);
+  const isLast = pageIndex >= journal.pages.length - 1;
+  return (
+    <Section title="Windows (peek through)">
+      <p className="muted small">A hole cut in the right page: you peek at the next page through it, and after turning, back at this one.</p>
+      <div className="row wrap">
+        {WINDOW_SHAPES.map((w) => (
+          <button key={w.shape} className="chip" disabled={isLast} onClick={() => {
+            const size = Math.min(W, H) * 0.38;
+            const win: WindowCut = { id: uid(), shape: w.shape, side: 'right', x: W + W / 2 - size / 2, y: H * 0.35 - size / 2, w: size, h: size };
+            s.mutate((j) => { const pg = j.pages[pageIndex]; pg.windows = [...(pg.windows ?? []), win]; });
+            setSel(win.id);
+          }}>+ {w.label}</button>
+        ))}
+      </div>
+      {isLast && <p className="hint">Add a page after this one first — the window needs something behind it.</p>}
+      {wins.length > 1 && (
+        <div className="row wrap">
+          {wins.map((w, i) => <button key={w.id} className={`chip ${w.id === sel ? 'on' : ''}`} onClick={() => setSel(w.id)}>Window {i + 1}</button>)}
+        </div>
+      )}
+      {cur && (
+        <>
+          <Slider label="Across" min={W} max={2 * W - cur.w} value={cur.x} onChange={(v) => edit({ x: v })} format={(v) => `${Math.round(((v - W) / W) * 100)}%`} />
+          <Slider label="Down" min={0} max={H - cur.h} value={cur.y} onChange={(v) => edit({ y: v })} format={(v) => `${Math.round((v / H) * 100)}%`} />
+          <Slider label="Size" min={60} max={Math.min(W, H) * 0.8} value={cur.w} onChange={(v) => {
+            const k = v / cur.w;
+            edit({ w: v, h: cur.h * k, x: Math.min(cur.x, 2 * W - v), y: Math.min(cur.y, H - cur.h * k) });
+          }} format={(v) => `${Math.round(v)}`} />
+          <Slider label="Height" min={0.4} max={2.2} step={0.01} value={cur.h / cur.w} onChange={(v) => edit({ h: cur.w * v })} format={(v) => `${Math.round(v * 100)}%`} />
+          <button className="btn subtle danger" onClick={() => {
+            s.mutate((j) => { const pg = j.pages[pageIndex]; pg.windows = (pg.windows ?? []).filter((x) => x.id !== cur.id); });
+            setSel(null);
+          }}><Icon name="trash" size={18} /> Remove window</button>
+        </>
+      )}
+    </Section>
+  );
+}
+
 export function PopupPanel() {
   const journal = useStore((s) => s.journal)!;
   const pageIndex = useStore((s) => s.pageIndex);
@@ -196,6 +252,7 @@ export function PopupPanel() {
           ))}
         </div>
       )}
+      <WindowsSection />
       {sel && (
         <>
           <PopupPreview popup={sel} pageW={journal.pageW} pageH={journal.pageH} colorL={page.paper.color} colorR={(page.paperRight ?? page.paper).color} />

@@ -318,10 +318,10 @@ textarea.text-edit { font-size: 22px; resize: vertical; }
 /* ---------- two-page spreads ---------- */
 /* soft valley where the pages dip into the binding: under the content … */
 .gutter-shade { position: absolute; top: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(60,40,20,0) 0%, rgba(60,40,20,.10) 38%, rgba(40,25,10,.28) 50%, rgba(60,40,20,.10) 62%, rgba(60,40,20,0) 100%); }
+  background: linear-gradient(90deg, rgba(60,40,20,0) 0%, rgba(60,40,20,.05) 30%, rgba(60,40,20,.10) 44%, rgba(40,25,10,.2) 50%, rgba(60,40,20,.10) 56%, rgba(60,40,20,.05) 70%, rgba(60,40,20,0) 100%); }
 /* … and a faint crease over it, so photos crossing the gutter look folded too */
 .gutter-fold { position: absolute; top: 0; pointer-events: none; mix-blend-mode: multiply;
-  background: linear-gradient(90deg, rgba(0,0,0,0), rgba(70,50,30,.18) 50%, rgba(0,0,0,0)); }
+  background: linear-gradient(90deg, rgba(0,0,0,0), rgba(70,50,30,.11) 50%, rgba(0,0,0,0)); }
 .layout-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .layout-chip { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 14px 10px; border-radius: 14px; border: 2px solid transparent; background: var(--panel-2); }
 .layout-chip.on { border-color: var(--accent); }

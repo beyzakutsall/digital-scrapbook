@@ -4,6 +4,7 @@ import type { Page, PaperSpec } from '../model/types';
 import { paperTileUrl } from '../lib/paper';
 import { tornRectPath } from '../lib/geometry';
 import { LayerView, type RenderEnv } from './LayerView';
+import { holeEdges, holeMask, type Hole } from '../lib/windows';
 
 export function usePaperUrl(p: PaperSpec) {
   const [url, setUrl] = useState<string | null>(null);
@@ -57,9 +58,11 @@ interface Props {
   env: RenderEnv;
   /** Layers may spill past the page edge while editing; clipped when reading. */
   clip?: boolean;
+  /** Peek-through windows cut in this spread (page units). */
+  holes?: Hole[];
 }
 
-export function PageView({ page, w, h, env, clip }: Props) {
+export function PageView({ page, w, h, env, clip, holes }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -74,7 +77,10 @@ export function PageView({ page, w, h, env, clip }: Props) {
   }, [env.playing, page, w, h]);
 
   return (
-    <div className="page" ref={root} style={{ position: 'relative', width: w, height: h }}>
+    <div className="page" ref={root} style={{
+      position: 'relative', width: w, height: h,
+      ...(holes?.length ? { WebkitMaskImage: holeMask(holes, w, h), maskImage: holeMask(holes, w, h), WebkitMaskSize: '100% 100%', maskSize: '100% 100%' } : {}),
+    }}>
       {page.paperRight ? (
         <>
           <div style={{ position: 'absolute', left: 0, top: 0, width: w / 2, height: h }}>
@@ -92,6 +98,10 @@ export function PageView({ page, w, h, env, clip }: Props) {
         {page.layers.map((l) => <LayerView key={l.id} l={l} env={env} top />)}
       </div>
       {page.paperRight && <div className="gutter-fold" style={{ left: w / 2 - h * 0.025, width: h * 0.05, height: h }} />}
+      {holes && holes.length > 0 && (
+        <svg width={w} height={h} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+          dangerouslySetInnerHTML={{ __html: holeEdges(holes) }} />
+      )}
       {env.playing && (
         <canvas
           ref={overlay} width={Math.round(w / 2)} height={Math.round(h / 2)}

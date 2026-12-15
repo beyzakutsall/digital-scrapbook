@@ -8,9 +8,11 @@ import { domToCanvas } from 'modern-screenshot';
 import type { Page } from '../model/types';
 import { PageView } from './PageView';
 import type { RenderEnv } from './LayerView';
+import type { Hole } from '../lib/windows';
 
 interface Job {
   page: Page;
+  holes?: Hole[];
   w: number;
   h: number;
   scale: number;
@@ -18,24 +20,25 @@ interface Job {
   reject: (e: unknown) => void;
 }
 
-const cache = new WeakMap<Page, Map<number, Promise<HTMLCanvasElement>>>();
+const cache = new WeakMap<Page, Map<string, Promise<HTMLCanvasElement>>>();
 const queue: Job[] = [];
 let wake: (() => void) | null = null;
 
 const env: RenderEnv = { playing: false, snapshot: true };
 
 /** Snapshot of a whole page canvas (a spread = both pages) at `scale` × page units. */
-export function snapshotPage(page: Page, w: number, h: number, scale = 1): Promise<HTMLCanvasElement> {
-  let byScale = cache.get(page);
-  if (!byScale) cache.set(page, (byScale = new Map()));
-  const hit = byScale.get(scale);
+export function snapshotPage(page: Page, w: number, h: number, scale = 1, holes?: Hole[]): Promise<HTMLCanvasElement> {
+  let byKey = cache.get(page);
+  if (!byKey) cache.set(page, (byKey = new Map()));
+  const key = `${scale}|${holes?.length ? JSON.stringify(holes) : ''}`;
+  const hit = byKey.get(key);
   if (hit) return hit;
   const p = new Promise<HTMLCanvasElement>((resolve, reject) => {
-    queue.push({ page, w, h, scale, resolve, reject });
+    queue.push({ page, w, h, scale, holes, resolve, reject });
     wake?.();
   });
-  byScale.set(scale, p);
-  p.catch(() => byScale!.delete(scale));
+  byKey.set(key, p);
+  p.catch(() => byKey!.delete(key));
   return p;
 }
 
@@ -111,7 +114,7 @@ export function SnapshotHost() {
   return (
     <div ref={box} aria-hidden style={{ position: 'fixed', left: -30000, top: 0, width: job.w, height: job.h, pointerEvents: 'none' }}>
       <div style={{ width: job.w, height: job.h, position: 'relative', overflow: 'hidden' }}>
-        <PageView page={job.page} w={job.w} h={job.h} env={env} clip />
+        <PageView page={job.page} w={job.w} h={job.h} env={env} clip holes={job.holes} />
       </div>
     </div>
   );

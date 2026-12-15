@@ -4,6 +4,7 @@ import { canvasW, textLayer, uid } from '../model/factory';
 import type { Layer, Stroke, TextLayer, Transform } from '../model/types';
 import { drawStroke, strokesNear } from '../ink/draw';
 import { cutLayer, tearLayer } from '../lib/scissors';
+import { holesFor, unitPath } from '../lib/windows';
 import { play } from '../fx/sound';
 import { haptic } from '../fx/haptics';
 import type { ImageLayer } from '../model/types';
@@ -593,6 +594,17 @@ export function EditorCanvas() {
             </div>
           );
         })}
+        {(page.windows?.length || journal.pages[pageIndex - 1]?.windows?.length) ? (
+          <svg className="window-marks" width={CW} height={journal.pageH} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }}>
+            {holesFor(journal.pages, pageIndex, journal.pageW).map((h, i) => {
+              const own = i < (page.windows?.length ?? 0);
+              return (
+                <path key={i} d={unitPath(h.shape)} transform={`translate(${h.x} ${h.y}) scale(${h.w} ${h.h})`} fill={own ? 'rgba(59,130,196,.08)' : 'rgba(0,0,0,.04)'}
+                  stroke={own ? '#3b82c4' : '#8a8a8a'} strokeWidth={3 / view.zoom} vectorEffect="non-scaling-stroke" strokeDasharray={own ? '10 7' : '3 6'} />
+              );
+            })}
+          </svg>
+        ) : null}
         {guides.v !== false && <div className="guide guide-v" style={{ left: guides.v, height: journal.pageH, width: 2 / view.zoom }} />}
         {guides.h && <div className="guide guide-h" style={{ top: journal.pageH / 2, width: CW, height: 2 / view.zoom }} />}
         <SelectionOverlay layers={page.layers.filter((l) => selection.includes(l.id))} zoom={view.zoom} />

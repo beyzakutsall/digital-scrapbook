@@ -216,7 +216,7 @@ class PopupRig {
         }
       } else if (this.spec.type === 'vfold' || this.spec.type === 'parallel') {
         // a card hinged on its bottom edge across the gutter, rising as the pages open
-        const elev = (this.spec.type === 'vfold' ? 1.1 : 1.35) * open;
+        const elev = (this.spec.type === 'vfold' ? 0.8 : 1.0) * open;
         const hy = yBottom + s.y * k;
         const pivot = new THREE.Vector3(s.x * k, hy, 1);
         piece.mesh.position.set(pivot.x, pivot.y + Math.cos(elev) * piece.spec.h * k * 0.5, Math.sin(elev) * piece.spec.h * k * 0.5 + 1);
@@ -308,8 +308,9 @@ export class BookStage {
     this.scene.add(this.leftPage, this.rightPage, this.shadowCatcher);
 
     this.leafGeo = new THREE.PlaneGeometry(1, 1, SEG_X, SEG_Y);
-    this.leafFront = new THREE.MeshLambertMaterial({ side: THREE.FrontSide });
-    this.leafBack = new THREE.MeshLambertMaterial({ side: THREE.BackSide });
+    // alphaTest: windows cut in a page stay see-through while it turns
+    this.leafFront = new THREE.MeshLambertMaterial({ side: THREE.FrontSide, alphaTest: 0.5 });
+    this.leafBack = new THREE.MeshLambertMaterial({ side: THREE.BackSide, alphaTest: 0.5 });
     const front = new THREE.Mesh(this.leafGeo, this.leafFront);
     const back = new THREE.Mesh(this.leafGeo, this.leafBack);
     front.castShadow = back.castShadow = true;
