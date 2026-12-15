@@ -1,0 +1,115 @@
+import { nanoid } from 'nanoid';
+import { newSeed } from '../lib/geometry';
+import type {
+  CoverSpec, GroupLayer, ImageLayer, Journal, Layer, Page, Palette, PaperSpec, ShapeLayer, ShapeType, TextLayer,
+} from './types';
+
+export const uid = () => nanoid(10);
+
+export const FONTS = [
+  { family: 'Caveat', label: 'Caveat (handwriting)' },
+  { family: 'Patrick Hand', label: 'Patrick Hand' },
+  { family: 'Homemade Apple', label: 'Homemade Apple (script)' },
+  { family: 'Shadows Into Light', label: 'Shadows Into Light' },
+  { family: 'Amatic SC', label: 'Amatic SC' },
+  { family: 'Special Elite', label: 'Special Elite (typewriter)' },
+  { family: 'Playfair Display', label: 'Playfair Display' },
+  { family: 'DM Serif Display', label: 'DM Serif Display' },
+  { family: 'Nunito', label: 'Nunito' },
+];
+
+export const PAGE_SIZES = [
+  { label: 'Portrait (A5)', w: 1240, h: 1754 },
+  { label: 'Square', w: 1500, h: 1500 },
+  { label: 'Landscape 4:3', w: 1800, h: 1350 },
+  { label: 'Travelers notebook', w: 1100, h: 2100 },
+  { label: 'Wide 16:9', w: 1920, h: 1080 },
+];
+
+export const BUILTIN_PALETTES: Palette[] = [
+  { id: 'p-cottage', name: 'Cottagecore', colors: ['#f4ead5', '#c9b79c', '#8a9a5b', '#d98e73', '#6b4f3a', '#f2c6b4'], builtIn: true },
+  { id: 'p-vintage', name: 'Vintage ephemera', colors: ['#e8d9b5', '#b5651d', '#7c2d12', '#2f4858', '#c8a96a', '#3b2f2f'], builtIn: true },
+  { id: 'p-pastel', name: 'Soft pastel', colors: ['#fde2e4', '#fad2e1', '#e2ece9', '#bee1e6', '#cddafd', '#fff1c1'], builtIn: true },
+  { id: 'p-ocean', name: 'Sea glass', colors: ['#e0f2f1', '#9ad1d4', '#3a7ca5', '#16425b', '#d9dcd6', '#f2e8cf'], builtIn: true },
+  { id: 'p-autumn', name: 'Autumn walk', colors: ['#f2e3c6', '#e09f3e', '#9e2a2b', '#540b0e', '#335c67', '#fff3b0'], builtIn: true },
+  { id: 'p-noir', name: 'Ink & gold', colors: ['#111111', '#2b2b2b', '#f5f0e6', '#c9a227', '#8c6d1f', '#e6e6e6'], builtIn: true },
+  { id: 'p-christmas', name: 'Christmas', colors: ['#f7f3e9', '#c1121f', '#780000', '#2d6a4f', '#1b4332', '#e9c46a'], builtIn: true },
+];
+
+export function defaultPaper(): PaperSpec {
+  return { texture: 'plain', color: '#fbf8f1', edge: 'clean', seed: newSeed() };
+}
+
+export function newPage(paper?: Partial<PaperSpec>): Page {
+  return { id: uid(), paper: { ...defaultPaper(), ...paper }, layers: [] };
+}
+
+export function defaultCover(title: string): CoverSpec {
+  return {
+    material: 'linen', color: '#7a8b6f', title, titleFont: 'Playfair Display', titleColor: '#f6f0e2', strap: true,
+  };
+}
+
+export function newJournal(title: string, w: number, h: number): Journal {
+  const now = Date.now();
+  return {
+    id: uid(), title, pageW: w, pageH: h, cover: defaultCover(title),
+    pages: [newPage(), newPage({ texture: 'dotgrid', color: '#fbfaf6' })],
+    createdAt: now, updatedAt: now,
+  };
+}
+
+const base = (name: string, w: number, h: number, x: number, y: number) => ({
+  id: uid(), name, w, h, t: { x, y, rotation: 0, scale: 1 }, opacity: 1, blend: 'normal' as const,
+});
+
+export function textLayer(x: number, y: number, text = 'Dear diary…', font = 'Caveat'): TextLayer {
+  return {
+    ...base('Text', 520, 140, x, y), kind: 'text', text, font, size: 72, color: '#3b2f2f', weight: 400,
+    align: 'center', curve: 0, letterSpacing: 0, lineHeight: 1.15,
+  };
+}
+
+export function shapeLayer(shape: ShapeType, x: number, y: number, fill = '#f2c6b4'): ShapeLayer {
+  const dims: Record<ShapeType, [number, number]> = {
+    rect: [420, 300], circle: [320, 320], heart: [320, 290], star: [320, 320], scallop: [340, 340],
+    tape: [460, 110], blob: [380, 340], ticket: [480, 220],
+  };
+  const [w, h] = dims[shape];
+  return {
+    ...base(shape[0].toUpperCase() + shape.slice(1), w, h, x, y), kind: 'shape', shape, fill,
+    stroke: 'transparent', strokeWidth: 0, radius: 0, seed: newSeed(),
+    pattern: shape === 'tape' ? 'stripes' : 'none', patternColor: 'rgba(255,255,255,0.55)',
+    opacity: shape === 'tape' ? 0.85 : 1,
+  };
+}
+
+export function imageLayer(assetId: string, name: string, w: number, h: number, x: number, y: number): ImageLayer {
+  return { ...base(name, w, h, x, y), kind: 'image', assetId };
+}
+
+export function groupLayer(children: Layer[], name = 'Group'): GroupLayer {
+  // Bounding box of the children (ignoring rotation for simplicity of the box).
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const c of children) {
+    const hw = (c.w * c.t.scale) / 2, hh = (c.h * c.t.scale) / 2;
+    minX = Math.min(minX, c.t.x - hw); maxX = Math.max(maxX, c.t.x + hw);
+    minY = Math.min(minY, c.t.y - hh); maxY = Math.max(maxY, c.t.y + hh);
+  }
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  return {
+    ...base(name, maxX - minX, maxY - minY, cx, cy), kind: 'group',
+    children: children.map((c) => ({ ...c, t: { ...c.t, x: c.t.x - cx, y: c.t.y - cy } })),
+  };
+}
+
+/** Deep copy with fresh ids (duplicate / paste). */
+export function cloneLayer<T extends Layer>(l: T): T {
+  const copy = structuredClone(l);
+  const reid = (x: Layer) => {
+    x.id = uid();
+    if (x.kind === 'group') x.children.forEach(reid);
+  };
+  reid(copy);
+  return copy;
+}

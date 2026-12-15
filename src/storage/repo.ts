@@ -1,0 +1,105 @@
+import type { AssetMeta, Journal, JournalSummary, Palette } from '../model/types';
+import { backend } from './backend';
+
+// On-disk layout (inside the app's private data folder):
+//   journals/<id>.json     full journal document
+//   assets/index.json      AssetMeta[]
+//   blobs/<assetId>        raw bytes for images / fonts / audio
+//   palettes.json          Palette[] (user palettes)
+//   settings.json
+
+const JOURNALS = 'journals';
+const ASSET_INDEX = 'assets/index.json';
+
+async function readJson<T>(path: string, fallback: T): Promise<T> {
+  const s = await backend.readText(path);
+  if (!s) return fallback;
+  try {
+    return JSON.parse(s) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function summarize(j: Journal): JournalSummary {
+  return {
+    id: j.id, title: j.title, cover: j.cover, pageW: j.pageW, pageH: j.pageH,
+    pageCount: j.pages.length, updatedAt: j.updatedAt,
+  };
+}
+
+export const journalsRepo = {
+  async list(): Promise<JournalSummary[]> {
+    const files = (await backend.list(JOURNALS)).filter((f) => f.endsWith('.json'));
+    const out: JournalSummary[] = [];
+    for (const f of files) {
+      const j = await readJson<Journal | null>(`${JOURNALS}/${f}`, null);
+      if (j) out.push(summarize(j));
+    }
+    return out.sort((a, b) => b.updatedAt - a.updatedAt);
+  },
+  load(id: string) {
+    return readJson<Journal | null>(`${JOURNALS}/${id}.json`, null);
+  },
+  async save(j: Journal) {
+    await backend.writeText(`${JOURNALS}/${j.id}.json`, JSON.stringify(j));
+  },
+  async remove(id: string) {
+    await backend.remove(`${JOURNALS}/${id}.json`);
+  },
+};
+
+let assetIndexCache: AssetMeta[] | null = null;
+
+export const assetsRepo = {
+  async list(): Promise<AssetMeta[]> {
+    if (!assetIndexCache) assetIndexCache = await readJson<AssetMeta[]>(ASSET_INDEX, []);
+    return assetIndexCache;
+  },
+  async get(id: string) {
+    return (await this.list()).find((a) => a.id === id) ?? null;
+  },
+  async put(meta: AssetMeta, blob: Blob) {
+    await backend.writeBlob(`blobs/${meta.id}`, blob);
+    const list = (await this.list()).filter((a) => a.id !== meta.id);
+    list.unshift(meta);
+    assetIndexCache = list;
+    await backend.writeText(ASSET_INDEX, JSON.stringify(list));
+  },
+  async updateMeta(meta: AssetMeta) {
+    const list = (await this.list()).map((a) => (a.id === meta.id ? meta : a));
+    assetIndexCache = list;
+    await backend.writeText(ASSET_INDEX, JSON.stringify(list));
+  },
+  async remove(id: string) {
+    await backend.remove(`blobs/${id}`);
+    assetIndexCache = (await this.list()).filter((a) => a.id !== id);
+    await backend.writeText(ASSET_INDEX, JSON.stringify(assetIndexCache));
+  },
+  blob(id: string, mime: string) {
+    return backend.readBlob(`blobs/${id}`, mime);
+  },
+  url(id: string, mime: string) {
+    return backend.urlFor(`blobs/${id}`, mime);
+  },
+  /** Used by backup restore after the blob files were written directly. */
+  async replaceIndex(list: AssetMeta[]) {
+    assetIndexCache = list;
+    await backend.writeText(ASSET_INDEX, JSON.stringify(list));
+  },
+};
+
+export const palettesRepo = {
+  list: () => readJson<Palette[]>('palettes.json', []),
+  save: (p: Palette[]) => backend.writeText('palettes.json', JSON.stringify(p)),
+};
+
+export interface Settings {
+  stylusOnly: boolean;      // with a pen: fingers only pan/zoom, never draw or move
+  recentColors: string[];
+}
+
+export const settingsRepo = {
+  load: () => readJson<Settings>('settings.json', { stylusOnly: false, recentColors: [] }),
+  save: (s: Settings) => backend.writeText('settings.json', JSON.stringify(s)),
+};

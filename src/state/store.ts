@@ -1,0 +1,420 @@
+import { create } from 'zustand';
+import { cloneLayer, groupLayer, newJournal, newPage, uid } from '../model/factory';
+import type { Journal, JournalSummary, Layer, Page, Palette } from '../model/types';
+import { rot } from '../lib/geometry';
+import { journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
+
+export type Tool = 'select' | 'eyedropper';
+export type Mode = 'edit' | 'play';
+export type Panel = 'none' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector';
+
+export interface View {
+  zoom: number;
+  x: number;        // screen-space offset of page centre from viewport centre
+  y: number;
+  rotation: number; // degrees
+}
+
+interface State {
+  screen: 'library' | 'overview' | 'editor';
+  library: JournalSummary[];
+  journal: Journal | null;
+  pageIndex: number;
+  selection: string[];
+  tool: Tool;
+  mode: Mode;
+  panel: Panel;
+  view: View;
+  palettes: Palette[];
+  settings: Settings;
+  activeColor: string;
+  past: Journal[];
+  future: Journal[];
+  toast: string | null;
+  saving: boolean;
+  /** Called when the eyedropper picks a colour; null = just set activeColor. */
+  eyedropTarget: ((c: string) => void) | null;
+}
+
+interface Actions {
+  boot(): Promise<void>;
+  /** Write the open journal now (app going to background). */
+  flushSave(): Promise<void>;
+  refreshLibrary(): Promise<void>;
+  createJournal(title: string, w: number, h: number): Promise<void>;
+  openJournal(id: string): Promise<void>;
+  closeJournal(): void;
+  deleteJournal(id: string): Promise<void>;
+  duplicateJournal(id: string): Promise<void>;
+
+  /** Snapshot for undo. Call once at the start of a gesture, then mutate live. */
+  checkpoint(): void;
+  /** Mutate the open journal. `snapshot` pushes an undo step first. */
+  mutate(fn: (j: Journal) => void, snapshot?: boolean): void;
+  undo(): void;
+  redo(): void;
+
+  page(): Page | null;
+  setPage(i: number): void;
+  addPage(after?: number): void;
+  duplicatePage(i: number): void;
+  deletePage(i: number): void;
+  movePage(from: number, to: number): void;
+
+  findLayer(id: string): Layer | null;
+  addLayer(l: Layer): void;
+  updateLayer(id: string, patch: Partial<Layer> | ((l: Layer) => void), snapshot?: boolean): void;
+  /** Fast path for gestures: replaces top-level layer transforms without deep-cloning the journal. */
+  liveTransforms(updates: Record<string, Partial<Pick<Layer, 't' | 'w' | 'h'>>>): void;
+  deleteSelection(): void;
+  duplicateSelection(): void;
+  reorder(id: string, dir: 'up' | 'down' | 'top' | 'bottom'): void;
+  moveLayerTo(id: string, index: number): void;
+  groupSelection(): void;
+  ungroup(id: string): void;
+
+  select(ids: string[]): void;
+  setTool(t: Tool): void;
+  setMode(m: Mode): void;
+  setPanel(p: Panel): void;
+  setView(v: Partial<View>): void;
+  fitView(viewportW: number, viewportH: number): void;
+  setActiveColor(c: string): void;
+  savePalettes(p: Palette[]): void;
+  updateSettings(s: Partial<Settings>): void;
+  notify(msg: string): void;
+  startEyedrop(target: ((c: string) => void) | null): void;
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+const HISTORY = 80;
+
+/** Walk a layer tree. */
+function findIn(layers: Layer[], id: string): { list: Layer[]; index: number } | null {
+  for (let i = 0; i < layers.length; i++) {
+    if (layers[i].id === id) return { list: layers, index: i };
+    const l = layers[i];
+    if (l.kind === 'group') {
+      const r = findIn(l.children, id);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+export const useStore = create<State & Actions>((set, get) => {
+  const scheduleSave = () => {
+    clearTimeout(saveTimer);
+    set({ saving: true });
+    saveTimer = setTimeout(async () => {
+      const j = get().journal;
+      if (j) await journalsRepo.save(j);
+      set({ saving: false });
+    }, 600);
+  };
+
+  const curPage = () => {
+    const { journal, pageIndex } = get();
+    return journal?.pages[pageIndex] ?? null;
+  };
+
+  return {
+    screen: 'library',
+    library: [],
+    journal: null,
+    pageIndex: 0,
+    selection: [],
+    tool: 'select',
+    mode: 'edit',
+    panel: 'none',
+    view: { zoom: 0.5, x: 0, y: 0, rotation: 0 },
+    palettes: [],
+    settings: { stylusOnly: false, recentColors: [] },
+    activeColor: '#d98e73',
+    past: [],
+    future: [],
+    toast: null,
+    saving: false,
+    eyedropTarget: null,
+
+    async boot() {
+      const [palettes, settings] = await Promise.all([palettesRepo.list(), settingsRepo.load()]);
+      set({ palettes, settings });
+      await get().refreshLibrary();
+    },
+    async flushSave() {
+      clearTimeout(saveTimer);
+      const j = get().journal;
+      if (j) await journalsRepo.save(j);
+      set({ saving: false });
+    },
+    async refreshLibrary() {
+      set({ library: await journalsRepo.list() });
+    },
+    async createJournal(title, w, h) {
+      const j = newJournal(title || 'Untitled journal', w, h);
+      await journalsRepo.save(j);
+      await get().refreshLibrary();
+      await get().openJournal(j.id);
+    },
+    async openJournal(id) {
+      const j = await journalsRepo.load(id);
+      if (!j) return;
+      set({ journal: j, pageIndex: 0, selection: [], past: [], future: [], screen: 'overview', mode: 'edit', panel: 'none' });
+    },
+    closeJournal() {
+      const j = get().journal;
+      clearTimeout(saveTimer);
+      if (j) void journalsRepo.save(j).then(() => get().refreshLibrary());
+      set({ journal: null, screen: 'library', selection: [] });
+    },
+    async deleteJournal(id) {
+      await journalsRepo.remove(id);
+      await get().refreshLibrary();
+    },
+    async duplicateJournal(id) {
+      const j = await journalsRepo.load(id);
+      if (!j) return;
+      const copy: Journal = { ...structuredClone(j), id: uid(), title: `${j.title} (copy)`, updatedAt: Date.now() };
+      copy.cover = { ...copy.cover, title: copy.title };
+      await journalsRepo.save(copy);
+      await get().refreshLibrary();
+    },
+
+    checkpoint() {
+      const j = get().journal;
+      if (!j) return;
+      set((s) => ({ past: [...s.past.slice(-HISTORY + 1), structuredClone(j)], future: [] }));
+    },
+    mutate(fn, snapshot = true) {
+      const j = get().journal;
+      if (!j) return;
+      if (snapshot) get().checkpoint();
+      const next = structuredClone(j);
+      fn(next);
+      next.updatedAt = Date.now();
+      set({ journal: next });
+      scheduleSave();
+    },
+    undo() {
+      const { past, journal } = get();
+      if (!past.length || !journal) return;
+      const prev = past[past.length - 1];
+      set((s) => ({
+        past: s.past.slice(0, -1), future: [structuredClone(journal), ...s.future],
+        journal: prev, pageIndex: Math.min(s.pageIndex, prev.pages.length - 1),
+      }));
+      scheduleSave();
+    },
+    redo() {
+      const { future, journal } = get();
+      if (!future.length || !journal) return;
+      const next = future[0];
+      set((s) => ({
+        future: s.future.slice(1), past: [...s.past, structuredClone(journal)],
+        journal: next, pageIndex: Math.min(s.pageIndex, next.pages.length - 1),
+      }));
+      scheduleSave();
+    },
+
+    page: curPage,
+    setPage(i) {
+      const j = get().journal;
+      if (!j) return;
+      set({ pageIndex: Math.max(0, Math.min(j.pages.length - 1, i)), selection: [] });
+    },
+    addPage(after) {
+      const at = (after ?? get().pageIndex) + 1;
+      get().mutate((j) => {
+        const prev = j.pages[at - 1];
+        j.pages.splice(at, 0, newPage(prev ? { texture: prev.paper.texture, color: prev.paper.color, edge: prev.paper.edge } : {}));
+      });
+      set({ pageIndex: at, selection: [] });
+    },
+    duplicatePage(i) {
+      get().mutate((j) => {
+        const copy = structuredClone(j.pages[i]);
+        copy.id = uid();
+        copy.layers = copy.layers.map(cloneLayer);
+        j.pages.splice(i + 1, 0, copy);
+      });
+      set({ pageIndex: i + 1 });
+    },
+    deletePage(i) {
+      const j = get().journal;
+      if (!j || j.pages.length <= 1) return;
+      get().mutate((jj) => void jj.pages.splice(i, 1));
+      set((s) => ({ pageIndex: Math.min(s.pageIndex, (s.journal?.pages.length ?? 1) - 1), selection: [] }));
+    },
+    movePage(from, to) {
+      get().mutate((j) => {
+        const [p] = j.pages.splice(from, 1);
+        j.pages.splice(to, 0, p);
+      });
+      set({ pageIndex: to });
+    },
+
+    findLayer(id) {
+      const p = curPage();
+      if (!p) return null;
+      const r = findIn(p.layers, id);
+      return r ? r.list[r.index] : null;
+    },
+    addLayer(l) {
+      const { pageIndex } = get();
+      get().mutate((j) => void j.pages[pageIndex].layers.push(l));
+      set({ selection: [l.id], tool: 'select' });
+    },
+    updateLayer(id, patch, snapshot = true) {
+      const { pageIndex } = get();
+      get().mutate((j) => {
+        const r = findIn(j.pages[pageIndex].layers, id);
+        if (!r) return;
+        if (typeof patch === 'function') patch(r.list[r.index]);
+        else r.list[r.index] = { ...r.list[r.index], ...patch } as Layer;
+      }, snapshot);
+    },
+    liveTransforms(updates) {
+      const { journal, pageIndex } = get();
+      if (!journal) return;
+      const page = journal.pages[pageIndex];
+      const layers = page.layers.map((l) => (updates[l.id] ? ({ ...l, ...updates[l.id] } as Layer) : l));
+      const pages = journal.pages.slice();
+      pages[pageIndex] = { ...page, layers };
+      set({ journal: { ...journal, pages, updatedAt: Date.now() } });
+      scheduleSave();
+    },
+    deleteSelection() {
+      const { selection, pageIndex } = get();
+      if (!selection.length) return;
+      get().mutate((j) => {
+        for (const id of selection) {
+          const r = findIn(j.pages[pageIndex].layers, id);
+          if (r && !r.list[r.index].locked) r.list.splice(r.index, 1);
+        }
+      });
+      set({ selection: [] });
+    },
+    duplicateSelection() {
+      const { selection, pageIndex } = get();
+      const ids: string[] = [];
+      get().mutate((j) => {
+        for (const id of selection) {
+          const r = findIn(j.pages[pageIndex].layers, id);
+          if (!r) continue;
+          const c = cloneLayer(r.list[r.index]);
+          c.t = { ...c.t, x: c.t.x + 40, y: c.t.y + 40 };
+          c.locked = false;
+          r.list.splice(r.index + 1, 0, c);
+          ids.push(c.id);
+        }
+      });
+      set({ selection: ids });
+    },
+    reorder(id, dir) {
+      const { pageIndex } = get();
+      get().mutate((j) => {
+        const r = findIn(j.pages[pageIndex].layers, id);
+        if (!r) return;
+        const [l] = r.list.splice(r.index, 1);
+        const to = dir === 'up' ? r.index + 1 : dir === 'down' ? r.index - 1 : dir === 'top' ? r.list.length : 0;
+        r.list.splice(Math.max(0, Math.min(r.list.length, to)), 0, l);
+      });
+    },
+    moveLayerTo(id, index) {
+      const { pageIndex } = get();
+      get().mutate((j) => {
+        const r = findIn(j.pages[pageIndex].layers, id);
+        if (!r) return;
+        const [l] = r.list.splice(r.index, 1);
+        r.list.splice(Math.max(0, Math.min(r.list.length, index)), 0, l);
+      });
+    },
+    groupSelection() {
+      const { selection, pageIndex } = get();
+      const p = curPage();
+      if (!p || selection.length < 2) return;
+      // only top-level layers, kept in stacking order
+      const picked = p.layers.filter((l) => selection.includes(l.id));
+      if (picked.length < 2) return;
+      const g = groupLayer(picked);
+      get().mutate((j) => {
+        const layers = j.pages[pageIndex].layers;
+        const at = layers.findIndex((l) => l.id === picked[picked.length - 1].id);
+        j.pages[pageIndex].layers = layers.filter((l) => !selection.includes(l.id));
+        j.pages[pageIndex].layers.splice(at - picked.length + 1, 0, g);
+      });
+      set({ selection: [g.id] });
+    },
+    ungroup(id) {
+      const { pageIndex } = get();
+      const ids: string[] = [];
+      get().mutate((j) => {
+        const r = findIn(j.pages[pageIndex].layers, id);
+        if (!r) return;
+        const g = r.list[r.index];
+        if (g.kind !== 'group') return;
+        // bake the group transform into each child
+        const kids = g.children.map((c) => {
+          const [dx, dy] = rot(c.t.x * g.t.scale, c.t.y * g.t.scale, g.t.rotation);
+          ids.push(c.id);
+          return {
+            ...c,
+            opacity: c.opacity * g.opacity,
+            t: { ...c.t, x: g.t.x + dx, y: g.t.y + dy, rotation: c.t.rotation + g.t.rotation, scale: c.t.scale * g.t.scale },
+          } as Layer;
+        });
+        r.list.splice(r.index, 1, ...kids);
+      });
+      set({ selection: ids });
+    },
+
+    select(ids) {
+      set({ selection: ids });
+    },
+    setTool(tool) {
+      set({ tool });
+    },
+    setMode(mode) {
+      set({ mode, selection: [], panel: 'none', tool: 'select' });
+    },
+    setPanel(panel) {
+      set((s) => ({ panel: s.panel === panel ? 'none' : panel }));
+    },
+    setView(v) {
+      set((s) => ({ view: { ...s.view, ...v } }));
+    },
+    fitView(vw, vh) {
+      const j = get().journal;
+      if (!j) return;
+      const zoom = Math.min((vw - 48) / j.pageW, (vh - 48) / j.pageH);
+      set({ view: { zoom, x: 0, y: 0, rotation: 0 } });
+    },
+    setActiveColor(c) {
+      set((s) => {
+        const recent = [c, ...s.settings.recentColors.filter((x) => x !== c)].slice(0, 12);
+        const settings = { ...s.settings, recentColors: recent };
+        void settingsRepo.save(settings);
+        return { activeColor: c, settings };
+      });
+    },
+    savePalettes(p) {
+      set({ palettes: p });
+      void palettesRepo.save(p);
+    },
+    updateSettings(s) {
+      const settings = { ...get().settings, ...s };
+      set({ settings });
+      void settingsRepo.save(settings);
+    },
+    notify(msg) {
+      set({ toast: msg });
+      setTimeout(() => set((s) => (s.toast === msg ? { toast: null } : {})), 2600);
+    },
+    startEyedrop(target) {
+      set({ tool: 'eyedropper', eyedropTarget: target });
+    },
+  };
+});
+
+export { summarize };

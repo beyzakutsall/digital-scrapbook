@@ -1,0 +1,386 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useStore, type View } from '../state/store';
+import type { Layer, Transform } from '../model/types';
+import { clamp, rot } from '../lib/geometry';
+import { sampleColor } from '../lib/eyedrop';
+import { PageView } from '../render/PageView';
+import type { RenderEnv } from '../render/LayerView';
+import { SelectionOverlay } from './SelectionOverlay';
+
+type Pt = { x: number; y: number };
+
+type Gesture =
+  | { kind: 'none' }
+  | { kind: 'pan'; start: Pt; view0: View }
+  | { kind: 'move'; ids: string[]; start: Pt; t0: Record<string, Transform>; dirty: boolean }
+  | { kind: 'scale' | 'rotate'; id: string; t0: Transform; startDist: number; startAngle: number; dirty: boolean }
+  | { kind: 'width'; id: string; t0: Transform; w0: number; dirty: boolean }
+  | { kind: 'pinch-view'; mid0: Pt; d0: number; a0: number; view0: View; anchor: Pt }
+  | { kind: 'pinch-layer'; id: string; mid0: Pt; d0: number; a0: number; t0: Transform; dirty: boolean };
+
+const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
+const angle = (a: Pt, b: Pt) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+function snapAngle(deg: number, tol = 4) {
+  const n = ((deg % 360) + 360) % 360;
+  for (const target of [0, 45, 90, 135, 180, 225, 270, 315, 360]) {
+    if (Math.abs(n - target) < (target % 90 === 0 ? tol : tol * 0.75)) return deg - n + target;
+  }
+  return deg;
+}
+
+export function EditorCanvas() {
+  const journal = useStore((s) => s.journal)!;
+  const pageIndex = useStore((s) => s.pageIndex);
+  const view = useStore((s) => s.view);
+  const selection = useStore((s) => s.selection);
+  const tool = useStore((s) => s.tool);
+  const page = journal.pages[pageIndex];
+
+  const vpRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [guides, setGuides] = useState<{ v: boolean; h: boolean }>({ v: false, h: false });
+
+  const pointers = useRef(new Map<number, Pt & { type: string }>());
+  const gesture = useRef<Gesture>({ kind: 'none' });
+  const penDown = useRef(false);
+  const tapInfo = useRef<{ t: number; x: number; y: number; moved: boolean; layer: string | null } | null>(null);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const longPress = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const raf = useRef<number>(0);
+  const pendingLive = useRef<Record<string, Partial<Pick<Layer, 't' | 'w' | 'h'>>>>({});
+
+  // ---- viewport size + fit on open ----
+  useLayoutEffect(() => {
+    const el = vpRef.current!;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+  const fitted = useRef<string | null>(null);
+  useEffect(() => {
+    if (size.w && fitted.current !== journal.id) {
+      fitted.current = journal.id;
+      useStore.getState().fitView(size.w, size.h);
+    }
+  }, [size, journal.id]);
+
+  // ---- coordinate helpers (always read the latest view) ----
+  const toPage = useCallback((sx: number, sy: number, v: View = useStore.getState().view): Pt => {
+    const r = vpRef.current!.getBoundingClientRect();
+    const j = useStore.getState().journal!;
+    const [dx, dy] = rot(sx - (r.left + r.width / 2 + v.x), sy - (r.top + r.height / 2 + v.y), -v.rotation);
+    return { x: dx / v.zoom + j.pageW / 2, y: dy / v.zoom + j.pageH / 2 };
+  }, []);
+
+  const flushLive = useCallback(() => {
+    raf.current = 0;
+    const u = pendingLive.current;
+    pendingLive.current = {};
+    if (Object.keys(u).length) useStore.getState().liveTransforms(u);
+  }, []);
+  const queueLive = (id: string, patch: Partial<Pick<Layer, 't' | 'w' | 'h'>>) => {
+    pendingLive.current[id] = { ...pendingLive.current[id], ...patch };
+    if (!raf.current) raf.current = requestAnimationFrame(flushLive);
+  };
+
+  const topLayerAt = (target: EventTarget | null): Layer | null => {
+    const el = (target as HTMLElement | null)?.closest?.('[data-top]') as HTMLElement | null;
+    if (!el) return null;
+    const id = el.dataset.layerId!;
+    return useStore.getState().page()?.layers.find((l) => l.id === id) ?? null;
+  };
+
+  const markDirty = (g: { dirty: boolean }) => {
+    if (!g.dirty) {
+      g.dirty = true;
+      useStore.getState().checkpoint();
+    }
+  };
+
+  const startTwoFinger = () => {
+    const pts = [...pointers.current.values()];
+    const [a, b] = pts;
+    const s = useStore.getState();
+    const g = gesture.current;
+    // Two fingers on the selected layer transform the layer; anywhere else they move the view.
+    const onLayer = g.kind === 'move' && g.ids.length === 1 && !s.settings.stylusOnly;
+    if (onLayer) {
+      const l = s.findLayer(g.ids[0])!;
+      const pa = toPage(a.x, a.y), pb = toPage(b.x, b.y);
+      gesture.current = {
+        kind: 'pinch-layer', id: l.id, mid0: mid(pa, pb), d0: dist(pa, pb), a0: angle(pa, pb),
+        t0: { ...l.t }, dirty: g.dirty,
+      };
+    } else {
+      const m = mid(a, b);
+      gesture.current = {
+        kind: 'pinch-view', mid0: m, d0: dist(a, b), a0: angle(a, b), view0: { ...s.view }, anchor: toPage(m.x, m.y),
+      };
+    }
+    clearTimeout(longPress.current);
+    if (tapInfo.current) tapInfo.current.moved = true;
+  };
+
+  // ---- pointer handlers ----
+  const onPointerDown = async (e: React.PointerEvent) => {
+    const s = useStore.getState();
+    if (e.pointerType === 'touch') {
+      // Palm rejection: ignore big contact patches and any touch while the pen is down.
+      if (penDown.current || e.width > 44 || e.height > 44) return;
+    }
+    if (e.pointerType === 'pen') penDown.current = true;
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+
+    if (pointers.current.size === 2) {
+      startTwoFinger();
+      return;
+    }
+    if (pointers.current.size > 2) return;
+
+    const p = toPage(e.clientX, e.clientY);
+
+    if (s.tool === 'eyedropper') {
+      const c = await sampleColor(s.page()!, p.x, p.y);
+      if (s.eyedropTarget) s.eyedropTarget(c);
+      else s.setActiveColor(c);
+      useStore.setState({ tool: 'select', eyedropTarget: null });
+      s.notify(`Picked ${c}`);
+      gesture.current = { kind: 'none' };
+      return;
+    }
+
+    const handle = (e.target as HTMLElement).closest?.('[data-handle]') as HTMLElement | null;
+    const touchOnlyNavigates = s.settings.stylusOnly && e.pointerType === 'touch';
+
+    if (handle && !touchOnlyNavigates && s.selection.length === 1) {
+      const l = s.findLayer(s.selection[0])!;
+      const kind = handle.dataset.handle!;
+      if (kind === 'rotate' || kind === 'scale') {
+        gesture.current = {
+          kind, id: l.id, t0: { ...l.t }, dirty: false,
+          startDist: Math.max(1, dist(p, { x: l.t.x, y: l.t.y })), startAngle: angle({ x: l.t.x, y: l.t.y }, p),
+        };
+      } else if (kind === 'width') {
+        gesture.current = { kind: 'width', id: l.id, t0: { ...l.t }, w0: l.w, dirty: false };
+      }
+      return;
+    }
+
+    const hit = touchOnlyNavigates ? null : topLayerAt(e.target);
+    tapInfo.current = { t: performance.now(), x: e.clientX, y: e.clientY, moved: false, layer: hit?.id ?? null };
+
+    if (hit && !hit.locked) {
+      const sel = s.selection.includes(hit.id) ? s.selection : [hit.id];
+      if (!s.selection.includes(hit.id)) s.select(sel);
+      const page = s.page()!;
+      const t0: Record<string, Transform> = {};
+      for (const id of sel) {
+        const l = page.layers.find((x) => x.id === id);
+        if (l && !l.locked) t0[id] = { ...l.t };
+      }
+      gesture.current = { kind: 'move', ids: Object.keys(t0), start: p, t0, dirty: false };
+      // Long-press adds/removes a layer from a multi-selection.
+      clearTimeout(longPress.current);
+      longPress.current = setTimeout(() => {
+        const ti = tapInfo.current;
+        if (!ti || ti.moved) return;
+        const cur = useStore.getState().selection;
+        const next = cur.includes(hit.id) && cur.length > 1 ? cur.filter((x) => x !== hit.id) : [...new Set([...cur, hit.id])];
+        useStore.getState().select(next);
+        navigator.vibrate?.(15);
+        ti.moved = true; // swallow the tap
+        gesture.current = { kind: 'none' };
+      }, 520);
+    } else {
+      if (hit?.locked) s.select([hit.id]);
+      gesture.current = { kind: 'pan', start: { x: e.clientX, y: e.clientY }, view0: { ...s.view } };
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const known = pointers.current.get(e.pointerId);
+    if (!known) return;
+    known.x = e.clientX;
+    known.y = e.clientY;
+    const ti = tapInfo.current;
+    if (ti && !ti.moved && Math.hypot(e.clientX - ti.x, e.clientY - ti.y) > 8) {
+      ti.moved = true;
+      clearTimeout(longPress.current);
+    }
+    const s = useStore.getState();
+    const g = gesture.current;
+    const j = s.journal!;
+
+    switch (g.kind) {
+      case 'pan': {
+        if (!ti?.moved) return;
+        s.setView({ x: g.view0.x + e.clientX - g.start.x, y: g.view0.y + e.clientY - g.start.y });
+        return;
+      }
+      case 'move': {
+        if (!ti?.moved) return;
+        markDirty(g);
+        const p = toPage(e.clientX, e.clientY);
+        let dx = p.x - g.start.x, dy = p.y - g.start.y;
+        let v = false, h = false;
+        if (g.ids.length === 1) {
+          const t0 = g.t0[g.ids[0]];
+          const tol = 10 / s.view.zoom;
+          if (Math.abs(t0.x + dx - j.pageW / 2) < tol) { dx = j.pageW / 2 - t0.x; v = true; }
+          if (Math.abs(t0.y + dy - j.pageH / 2) < tol) { dy = j.pageH / 2 - t0.y; h = true; }
+        }
+        if (v !== guides.v || h !== guides.h) setGuides({ v, h });
+        for (const id of g.ids) queueLive(id, { t: { ...g.t0[id], x: g.t0[id].x + dx, y: g.t0[id].y + dy } });
+        return;
+      }
+      case 'scale':
+      case 'rotate': {
+        markDirty(g);
+        const p = toPage(e.clientX, e.clientY);
+        const c = { x: g.t0.x, y: g.t0.y };
+        if (g.kind === 'scale') {
+          queueLive(g.id, { t: { ...g.t0, scale: clamp(g.t0.scale * (dist(p, c) / g.startDist), 0.05, 40) } });
+        } else {
+          queueLive(g.id, { t: { ...g.t0, rotation: snapAngle(g.t0.rotation + angle(c, p) - g.startAngle) } });
+        }
+        return;
+      }
+      case 'width': {
+        markDirty(g);
+        const p = toPage(e.clientX, e.clientY);
+        const [lx] = rot(p.x - g.t0.x, p.y - g.t0.y, -g.t0.rotation);
+        queueLive(g.id, { w: Math.max(40, (Math.abs(lx) * 2) / g.t0.scale) });
+        return;
+      }
+      case 'pinch-view': {
+        const [a, b] = [...pointers.current.values()];
+        if (!a || !b) return;
+        const m = mid(a, b);
+        const zoom = clamp(g.view0.zoom * (dist(a, b) / g.d0), 0.08, 8);
+        let rotation = g.view0.rotation + angle(a, b) - g.a0;
+        if (Math.abs(((rotation % 360) + 360) % 360) < 4 || Math.abs((((rotation % 360) + 360) % 360) - 360) < 4) {
+          rotation = Math.round(rotation / 360) * 360;
+        }
+        // keep the page point that started under the fingers under the fingers
+        const r = vpRef.current!.getBoundingClientRect();
+        const [ox, oy] = rot((g.anchor.x - j.pageW / 2) * zoom, (g.anchor.y - j.pageH / 2) * zoom, rotation);
+        s.setView({ zoom, rotation, x: m.x - (r.left + r.width / 2) - ox, y: m.y - (r.top + r.height / 2) - oy });
+        return;
+      }
+      case 'pinch-layer': {
+        const [a, b] = [...pointers.current.values()];
+        if (!a || !b) return;
+        markDirty(g);
+        const pa = toPage(a.x, a.y), pb = toPage(b.x, b.y);
+        const m = mid(pa, pb);
+        queueLive(g.id, {
+          t: {
+            ...g.t0,
+            scale: clamp(g.t0.scale * (dist(pa, pb) / g.d0), 0.05, 40),
+            rotation: snapAngle(g.t0.rotation + angle(pa, pb) - g.a0, 3),
+            x: g.t0.x + m.x - g.mid0.x,
+            y: g.t0.y + m.y - g.mid0.y,
+          },
+        });
+        return;
+      }
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (e.pointerType === 'pen') penDown.current = false;
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.delete(e.pointerId);
+    clearTimeout(longPress.current);
+    if (raf.current) {
+      cancelAnimationFrame(raf.current);
+      flushLive();
+    }
+    setGuides({ v: false, h: false });
+
+    const g = gesture.current;
+    const s = useStore.getState();
+    // Lifting one of two fingers: carry on with a one-finger pan rather than jumping.
+    if (pointers.current.size === 1 && (g.kind === 'pinch-view' || g.kind === 'pinch-layer')) {
+      const [rest] = [...pointers.current.values()];
+      gesture.current = { kind: 'pan', start: { x: rest.x, y: rest.y }, view0: { ...s.view } };
+      tapInfo.current = { t: 0, x: rest.x, y: rest.y, moved: true, layer: null };
+      return;
+    }
+    if (pointers.current.size > 0) return;
+
+    const ti = tapInfo.current;
+    tapInfo.current = null;
+    gesture.current = { kind: 'none' };
+    if (!ti || ti.moved || performance.now() - ti.t > 450) return;
+
+    // ---- it was a tap ----
+    const now = performance.now();
+    const lt = lastTap.current;
+    const isDouble = lt && now - lt.t < 320 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 30;
+    lastTap.current = isDouble ? null : { t: now, x: e.clientX, y: e.clientY };
+
+    if (!ti.layer) {
+      if (isDouble) s.fitView(size.w, size.h);
+      else s.select([]);
+      return;
+    }
+    if (isDouble) {
+      const l = s.findLayer(ti.layer);
+      if (l?.kind === 'text') useStore.setState({ panel: 'inspector', selection: [l.id] });
+    }
+  };
+
+  // ---- mouse wheel / trackpad (handy in desktop development) ----
+  const onWheel = (e: React.WheelEvent) => {
+    const s = useStore.getState();
+    if (e.ctrlKey || e.metaKey) {
+      const anchor = toPage(e.clientX, e.clientY);
+      const zoom = clamp(s.view.zoom * Math.exp(-e.deltaY * 0.01), 0.08, 8);
+      const r = vpRef.current!.getBoundingClientRect();
+      const j = s.journal!;
+      const [ox, oy] = rot((anchor.x - j.pageW / 2) * zoom, (anchor.y - j.pageH / 2) * zoom, s.view.rotation);
+      s.setView({ zoom, x: e.clientX - (r.left + r.width / 2) - ox, y: e.clientY - (r.top + r.height / 2) - oy });
+    } else {
+      s.setView({ x: s.view.x - e.deltaX, y: s.view.y - e.deltaY });
+    }
+  };
+
+  // ---- render env (stable so memoised layers don't re-render) ----
+  const env = useMemo<RenderEnv>(() => ({
+    playing: false,
+    onTextMeasure: (id, h) => {
+      const l = useStore.getState().findLayer(id);
+      if (l) useStore.getState().updateLayer(id, { h }, false);
+    },
+    onModuleConfig: (id, patch) => useStore.getState().updateLayer(id, (l) => {
+      if (l.kind === 'module') l.config = { ...l.config, ...patch };
+    }, false),
+  }), []);
+
+  const stage = `translate(${size.w / 2 + view.x}px, ${size.h / 2 + view.y}px) rotate(${view.rotation}deg) scale(${view.zoom}) translate(${-journal.pageW / 2}px, ${-journal.pageH / 2}px)`;
+
+  return (
+    <div
+      ref={vpRef}
+      className={`viewport ${tool === 'eyedropper' ? 'eyedropping' : ''}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onWheel={onWheel}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className="stage" style={{ transform: stage, width: journal.pageW, height: journal.pageH }}>
+        <PageView page={page} w={journal.pageW} h={journal.pageH} env={env} />
+        {guides.v && <div className="guide guide-v" style={{ left: journal.pageW / 2, height: journal.pageH, width: 2 / view.zoom }} />}
+        {guides.h && <div className="guide guide-h" style={{ top: journal.pageH / 2, width: journal.pageW, height: 2 / view.zoom }} />}
+        <SelectionOverlay layers={page.layers.filter((l) => selection.includes(l.id))} zoom={view.zoom} />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from '../state/store';
+import type { BlendMode, Layer, MaskShape, ShapeLayer, TextLayer } from '../model/types';
+import { FONTS } from '../model/factory';
+import { newSeed } from '../lib/geometry';
+import { importFont, pickFiles, registerAllCustomFonts } from '../lib/assets';
+import { ColorField } from './ColorField';
+import { Section, Segmented, Select, Sheet, Slider } from '../ui/controls';
+
+const BLENDS: BlendMode[] = [
+  'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-burn', 'color-dodge',
+  'soft-light', 'hard-light', 'difference', 'luminosity', 'color', 'hue', 'saturation',
+];
+const MASKS: MaskShape[] = ['none', 'circle', 'rounded', 'heart', 'star', 'scallop', 'torn', 'stamp'];
+
+function TextProps({ l, live }: { l: TextLayer; live: (p: Partial<TextLayer>) => void }) {
+  const [customFonts, setCustomFonts] = useState<string[]>([]);
+  const area = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    void registerAllCustomFonts().then(setCustomFonts);
+    area.current?.focus();
+    area.current?.select();
+  }, []);
+  return (
+    <Section title="Text">
+      <textarea
+        ref={area} className="text-edit" value={l.text} rows={3} style={{ fontFamily: `'${l.font}'` }}
+        onFocus={() => useStore.getState().checkpoint()}
+        onChange={(e) => live({ text: e.target.value })}
+      />
+      <label className="field">
+        <span className="field-label">Font</span>
+        <select value={l.font} onChange={(e) => useStore.getState().updateLayer(l.id, { font: e.target.value })}>
+          {FONTS.map((f) => <option key={f.family} value={f.family} style={{ fontFamily: f.family }}>{f.label}</option>)}
+          {customFonts.map((f) => <option key={f} value={f}>{f} (yours)</option>)}
+        </select>
+      </label>
+      <button
+        className="btn subtle"
+        onClick={async () => {
+          const [file] = await pickFiles('.ttf,.otf,.woff,.woff2,font/*', false);
+          if (!file) return;
+          const meta = await importFont(file);
+          setCustomFonts((f) => [...f, meta.name]);
+          useStore.getState().updateLayer(l.id, { font: meta.name });
+        }}
+      >+ Add my own font file</button>
+      <ColorField label="Colour" value={l.color} onChange={(c) => useStore.getState().updateLayer(l.id, { color: c })} />
+      <Slider label="Size" value={l.size} min={12} max={300} onChange={(v) => live({ size: v })} />
+      <Slider label="Weight" value={l.weight} min={300} max={900} step={100} onChange={(v) => live({ weight: v })} />
+      <Slider label="Curve" value={l.curve} min={-100} max={100} onChange={(v) => live({ curve: v })} />
+      <Slider label="Letter spacing" value={l.letterSpacing} min={-5} max={40} onChange={(v) => live({ letterSpacing: v })} />
+      <Slider label="Line height" value={l.lineHeight} min={0.7} max={2.5} step={0.05} onChange={(v) => live({ lineHeight: v })} />
+      <Segmented
+        value={l.align}
+        options={[{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }]}
+        onChange={(v) => useStore.getState().updateLayer(l.id, { align: v })}
+      />
+      <ColorField
+        label="Label background" value={l.background ?? 'transparent'} allowTransparent
+        onChange={(c) => useStore.getState().updateLayer(l.id, { background: c === 'transparent' ? undefined : c })}
+      />
+    </Section>
+  );
+}
+
+function ShapeProps({ l, live }: { l: ShapeLayer; live: (p: Partial<ShapeLayer>) => void }) {
+  const up = (p: Partial<ShapeLayer>) => useStore.getState().updateLayer(l.id, p);
+  return (
+    <Section title="Shape">
+      <ColorField label="Fill" value={l.fill} onChange={(c) => up({ fill: c })} />
+      <Select
+        label="Pattern" value={l.pattern ?? 'none'}
+        options={['none', 'stripes', 'dots', 'grid', 'gingham'].map((v) => ({ value: v as NonNullable<ShapeLayer['pattern']>, label: v }))}
+        onChange={(v) => up({ pattern: v })}
+      />
+      {l.pattern && l.pattern !== 'none' && (
+        <ColorField label="Pattern colour" value={l.patternColor ?? '#ffffff'} onChange={(c) => up({ patternColor: c })} />
+      )}
+      <ColorField label="Outline" value={l.stroke} allowTransparent onChange={(c) => up({ stroke: c, strokeWidth: l.strokeWidth || 4 })} />
+      <Slider label="Outline width" value={l.strokeWidth} min={0} max={30} onChange={(v) => live({ strokeWidth: v })} />
+      {l.shape === 'rect' && <Slider label="Corner radius" value={l.radius} min={0} max={200} onChange={(v) => live({ radius: v })} />}
+      {(l.shape === 'tape' || l.shape === 'blob') && (
+        <button className="btn subtle" onClick={() => up({ seed: newSeed() })}>Re-tear / reshape</button>
+      )}
+    </Section>
+  );
+}
+
+export function Inspector() {
+  const selection = useStore((s) => s.selection);
+  const journal = useStore((s) => s.journal);
+  const l = journal ? useStore.getState().findLayer(selection[0] ?? '') : null;
+  const close = () => useStore.getState().setPanel('inspector');
+  if (!l) {
+    return <Sheet title="Inspector" onClose={close}><p className="muted">Select something on the page to edit it.</p></Sheet>;
+  }
+  const live = (p: Partial<Layer>) => useStore.getState().updateLayer(l.id, p, false);
+  const up = (p: Partial<Layer>) => useStore.getState().updateLayer(l.id, p);
+
+  return (
+    <Sheet title={l.name} onClose={close}>
+      {l.kind === 'text' && <TextProps l={l} live={live as (p: Partial<TextLayer>) => void} />}
+      {l.kind === 'shape' && <ShapeProps l={l} live={live as (p: Partial<ShapeLayer>) => void} />}
+      {l.kind === 'image' && (
+        <Section title="Sticker">
+          <Slider
+            label="White border" value={l.outline?.width ?? 0} min={0} max={24}
+            onChange={(v) => live({ outline: { width: v, color: l.outline?.color ?? '#ffffff' } } as Partial<Layer>)}
+          />
+          {(l.outline?.width ?? 0) > 0 && (
+            <ColorField
+              label="Border colour" value={l.outline?.color ?? '#ffffff'}
+              onChange={(c) => up({ outline: { width: l.outline?.width ?? 6, color: c } } as Partial<Layer>)}
+            />
+          )}
+        </Section>
+      )}
+      <Section title="Look">
+        <Slider label="Opacity" value={l.opacity} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => live({ opacity: v })} />
+        <Select label="Blend" value={l.blend} options={BLENDS.map((b) => ({ value: b, label: b }))} onChange={(v) => up({ blend: v })} />
+        <Select
+          label="Cut-out shape" value={l.mask ?? 'none'} options={MASKS.map((m) => ({ value: m, label: m }))}
+          onChange={(v) => up({ mask: v, maskSeed: l.maskSeed ?? newSeed() })}
+        />
+        {l.mask === 'torn' && <button className="btn subtle" onClick={() => up({ maskSeed: newSeed() })}>Tear differently</button>}
+      </Section>
+      <Section title="Shadow">
+        <Slider
+          label="Lift" value={l.shadow ? l.shadow.blur : 0} min={0} max={60}
+          onChange={(v) => live({
+            shadow: v === 0 ? undefined : { x: v * 0.25, y: v * 0.45, blur: v, color: l.shadow?.color ?? 'rgba(40,25,10,0.35)' },
+          })}
+        />
+      </Section>
+      <Section title="Position">
+        <Slider label="Rotation" value={Math.round(l.t.rotation)} min={-180} max={180} onChange={(v) => live({ t: { ...l.t, rotation: v } })} format={(v) => `${v}°`} />
+        <Slider label="Scale" value={l.t.scale} min={0.05} max={5} step={0.01} onChange={(v) => live({ t: { ...l.t, scale: v } })} format={(v) => `${Math.round(v * 100)}%`} />
+        <div className="row gap">
+          <button className="btn subtle" onClick={() => up({ t: { ...l.t, flipX: !l.t.flipX } })}>Flip</button>
+          <button className="btn subtle" onClick={() => {
+            const j = useStore.getState().journal!;
+            up({ t: { ...l.t, x: j.pageW / 2, y: j.pageH / 2 } });
+          }}>Centre on page</button>
+        </div>
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input value={l.name} onFocus={() => useStore.getState().checkpoint()} onChange={(e) => live({ name: e.target.value })} />
+        </label>
+      </Section>
+    </Sheet>
+  );
+}

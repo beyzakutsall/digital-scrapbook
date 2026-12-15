@@ -1,0 +1,150 @@
+import { useEffect } from 'react';
+import { useStore, type Panel } from '../state/store';
+import { EditorCanvas } from './EditorCanvas';
+import { Inspector } from './Inspector';
+import { LayersPanel } from './LayersPanel';
+import { AddPanel, CoverPanel, PagesPanel, PalettesPanel, PaperPanel } from './Panels';
+import { addImagesFromFiles, addImagesFromPicker, pasteFromClipboard } from './imageActions';
+import { Reader } from '../reader/Reader';
+import { Icon } from '../ui/Icon';
+
+const RAIL: { panel: Panel; icon: string; label: string }[] = [
+  { panel: 'shapes', icon: 'plus', label: 'Add' },
+  { panel: 'paper', icon: 'paper', label: 'Paper' },
+  { panel: 'layers', icon: 'layers', label: 'Layers' },
+  { panel: 'palettes', icon: 'palette', label: 'Colours' },
+  { panel: 'pages', icon: 'pages', label: 'Pages' },
+  { panel: 'cover', icon: 'cover', label: 'Cover' },
+];
+
+function SelectionBar() {
+  const selection = useStore((s) => s.selection);
+  const journal = useStore((s) => s.journal);
+  if (!selection.length || !journal) return null;
+  const s = useStore.getState();
+  const l = selection.length === 1 ? s.findLayer(selection[0]) : null;
+  return (
+    <div className="selection-bar">
+      <button className="icon-btn" title="Edit" onClick={() => useStore.setState({ panel: 'inspector' })}><Icon name="sliders" /></button>
+      <button className="icon-btn" title="Duplicate" onClick={() => s.duplicateSelection()}><Icon name="copy" /></button>
+      {l && (
+        <>
+          <button className="icon-btn" title="Bring forward" onClick={() => s.reorder(l.id, 'up')}><Icon name="up" /></button>
+          <button className="icon-btn" title="Send backward" onClick={() => s.reorder(l.id, 'down')}><Icon name="down" /></button>
+          <button className="icon-btn" title={l.locked ? 'Unlock' : 'Lock'} onClick={() => s.updateLayer(l.id, { locked: !l.locked })}>
+            <Icon name={l.locked ? 'lock' : 'unlock'} />
+          </button>
+          {l.kind === 'group' && <button className="icon-btn" title="Ungroup" onClick={() => s.ungroup(l.id)}><Icon name="ungroup" /></button>}
+        </>
+      )}
+      {selection.length > 1 && <button className="icon-btn" title="Group" onClick={() => s.groupSelection()}><Icon name="group" /></button>}
+      <button className="icon-btn danger" title="Delete" onClick={() => s.deleteSelection()}><Icon name="trash" /></button>
+    </div>
+  );
+}
+
+export function Editor() {
+  const journal = useStore((s) => s.journal)!;
+  const panel = useStore((s) => s.panel);
+  const mode = useStore((s) => s.mode);
+  const pageIndex = useStore((s) => s.pageIndex);
+  const canUndo = useStore((s) => s.past.length > 0);
+  const canRedo = useStore((s) => s.future.length > 0);
+  const saving = useStore((s) => s.saving);
+  const tool = useStore((s) => s.tool);
+  const stylusOnly = useStore((s) => s.settings.stylusOnly);
+  const s = useStore.getState();
+
+  // Keyboard shortcuts (a tablet keyboard cover, or desktop testing) and image paste.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return;
+      const st = useStore.getState();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) st.redo(); else st.undo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); st.redo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); st.duplicateSelection(); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') st.deleteSelection();
+      else if (e.key === 'Escape') st.select([]);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+      if (files.length) {
+        e.preventDefault();
+        void addImagesFromFiles(files, 'clipboard');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, []);
+
+  return (
+    <div className={`editor mode-${mode}`}>
+      <header className="topbar">
+        <button className="icon-btn" onClick={() => { void s.flushSave(); useStore.setState({ screen: 'overview', selection: [], panel: 'none' }); }} aria-label="All pages"><Icon name="back" /></button>
+        <div className="title-block">
+          <strong>{journal.title}</strong>
+          <small>{mode === 'edit' ? `Page ${pageIndex + 1} of ${journal.pages.length}` : 'Reading'} · {saving ? 'saving…' : 'saved'}</small>
+        </div>
+        <span className="spacer" />
+        {mode === 'edit' && (
+          <>
+            <button className="icon-btn" disabled={pageIndex === 0} onClick={() => s.setPage(pageIndex - 1)} aria-label="Previous page"><Icon name="back" /></button>
+            <button className="icon-btn" disabled={pageIndex >= journal.pages.length - 1} onClick={() => s.setPage(pageIndex + 1)} aria-label="Next page">
+              <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" /></span>
+            </button>
+            <span className="divider" />
+            <button className="icon-btn" disabled={!canUndo} onClick={() => s.undo()} aria-label="Undo"><Icon name="undo" /></button>
+            <button className="icon-btn" disabled={!canRedo} onClick={() => s.redo()} aria-label="Redo"><Icon name="redo" /></button>
+            <span className="divider" />
+            <button className={`icon-btn ${tool === 'eyedropper' ? 'on' : ''}`} onClick={() => tool === 'eyedropper' ? s.setTool('select') : s.startEyedrop(null)} aria-label="Eyedropper">
+              <Icon name="dropper" />
+            </button>
+            <button
+              className={`icon-btn ${stylusOnly ? 'on' : ''}`}
+              title="Pen mode: fingers only pan & zoom, the pen edits"
+              onClick={() => { s.updateSettings({ stylusOnly: !stylusOnly }); s.notify(stylusOnly ? 'Fingers can edit again' : 'Pen mode: fingers only pan & zoom'); }}
+            ><Icon name="pen" /></button>
+          </>
+        )}
+        <button className="btn primary" onClick={() => s.setMode(mode === 'edit' ? 'play' : 'edit')}>
+          <Icon name={mode === 'edit' ? 'book' : 'edit'} size={18} /> {mode === 'edit' ? 'Read' : 'Edit'}
+        </button>
+      </header>
+
+      {mode === 'edit' ? (
+        <div className="workspace">
+          <nav className="rail">
+            {RAIL.map((r) => (
+              <button key={r.panel} className={`rail-btn ${panel === r.panel ? 'on' : ''}`} onClick={() => s.setPanel(r.panel)}>
+                <Icon name={r.icon} /><small>{r.label}</small>
+              </button>
+            ))}
+            <span className="divider-h" />
+            <button className="rail-btn" onClick={() => void addImagesFromPicker()}><Icon name="image" /><small>Photo</small></button>
+            <button className="rail-btn" onClick={() => void pasteFromClipboard()}><Icon name="copy" /><small>Paste</small></button>
+          </nav>
+          <div className="canvas-wrap">
+            <EditorCanvas />
+            <SelectionBar />
+          </div>
+          {panel === 'inspector' && <Inspector />}
+          {panel === 'layers' && <LayersPanel />}
+          {panel === 'paper' && <PaperPanel />}
+          {panel === 'shapes' && <AddPanel />}
+          {panel === 'palettes' && <PalettesPanel />}
+          {panel === 'pages' && <PagesPanel />}
+          {panel === 'cover' && <CoverPanel />}
+        </div>
+      ) : (
+        <Reader />
+      )}
+    </div>
+  );
+}

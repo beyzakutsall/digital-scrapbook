@@ -1,0 +1,70 @@
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import type { Page, PaperSpec } from '../model/types';
+import { paperTileUrl } from '../lib/paper';
+import { tornRectPath } from '../lib/geometry';
+import { LayerView, type RenderEnv } from './LayerView';
+
+export function usePaperUrl(p: PaperSpec) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void paperTileUrl(p.texture, p.color, p.seed % 97).then((u) => alive && setUrl(u));
+    return () => {
+      alive = false;
+    };
+  }, [p.texture, p.color, p.seed]);
+  return url;
+}
+
+export function PaperView({ paper, w, h, children }: { paper: PaperSpec; w: number; h: number; children?: ReactNode }) {
+  const url = usePaperUrl(paper);
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const edge = paper.edge === 'torn'
+    ? tornRectPath(paper.seed, 0.012, [true, true, true, true], 70)
+    : paper.edge === 'deckle'
+      ? tornRectPath(paper.seed, 0.005, [true, true, true, true], 140)
+      : null;
+  const style: CSSProperties = {
+    position: 'absolute', inset: 0, backgroundColor: paper.color,
+    backgroundImage: url ? `url(${url})` : undefined, backgroundSize: '512px 512px',
+    clipPath: edge ? `url(#edge-${id})` : undefined, overflow: 'hidden',
+  };
+  return (
+    <div className="paper-shadow" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
+      {edge && (
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
+          <clipPath id={`edge-${id}`} clipPathUnits="objectBoundingBox"><path d={edge} /></clipPath>
+        </svg>
+      )}
+      <div style={style}>
+        {paper.texture === 'vintage' && (
+          <div style={{
+            position: 'absolute', inset: 0, pointerEvents: 'none',
+            background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(110,70,20,0.28) 100%)',
+          }} />
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+interface Props {
+  page: Page;
+  w: number;
+  h: number;
+  env: RenderEnv;
+  /** Layers may spill past the page edge while editing; clipped when reading. */
+  clip?: boolean;
+}
+
+export function PageView({ page, w, h, env, clip }: Props) {
+  return (
+    <div className="page" style={{ position: 'relative', width: w, height: h }}>
+      <PaperView paper={page.paper} w={w} h={h} />
+      <div className="page-layers" style={{ position: 'absolute', inset: 0, overflow: clip ? 'hidden' : 'visible' }}>
+        {page.layers.map((l) => <LayerView key={l.id} l={l} env={env} top />)}
+      </div>
+    </div>
+  );
+}
