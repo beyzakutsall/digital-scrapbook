@@ -400,3 +400,22 @@ textarea.text-edit { font-size: 22px; resize: vertical; }
 .rainbow-kind { font-weight: 700; font-size: 12px; color: var(--accent); margin-right: 4px; }
 .pen-slider { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
 .pen-slider input { width: 110px; }
+
+/* ---------- text ---------- */
+.inline-edit-stage { pointer-events: none; z-index: 5; }
+.inline-text { pointer-events: auto; background: rgba(255,255,255,.55); border: 2px dashed var(--accent); border-radius: 8px; outline: none; resize: none;
+  padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; white-space: pre-wrap; caret-color: var(--accent); }
+.look-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.look-chip { border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 600; }
+.look-chip.on { background: var(--accent); color: #fff; border-color: transparent; }
+.font-picker { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 6px 0 10px; }
+.font-cats { display: flex; gap: 2px; overflow-x: auto; background: var(--panel-2); padding: 4px; scrollbar-width: none; }
+.font-cats button { border: 0; background: none; padding: 6px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.font-cats button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.font-list { max-height: 250px; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; }
+.font-item { border: 1px solid transparent; background: #fff; border-radius: 10px; padding: 6px 8px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.font-item.on { border-color: var(--accent); }
+.font-sample { font-size: 21px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.font-item small { font-size: 11px; color: var(--ink-2); }
+.neon-text span { animation: neon-flicker 6s infinite; }
+@keyframes neon-flicker { 0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; } 20%, 24%, 55% { opacity: .55; } }

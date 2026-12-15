@@ -161,6 +161,10 @@ export function Editor() {
               onClick={() => { if (tool === 'draw' || tool === 'erase') s.setTool('select'); else { s.select([]); s.setTool('draw'); } }}>
               <Icon name="brush" /><small>Draw</small>
             </button>
+            <button className={`rail-btn ${tool === 'text' ? 'on' : ''}`}
+              onClick={() => { if (tool === 'text') s.setTool('select'); else { s.select([]); s.setTool('text'); s.notify('Tap the page where the words should go'); } }}>
+              <Icon name="font" /><small>Text</small>
+            </button>
             <button className="rail-btn" onClick={() => void addImagesFromPicker()}><Icon name="image" /><small>Photo</small></button>
             <button className="rail-btn" onClick={() => void pasteFromClipboard()}><Icon name="copy" /><small>Paste</small></button>
           </nav>

@@ -66,7 +66,13 @@ export interface TextLayer extends LayerBase {
   letterSpacing: number;
   lineHeight: number;
   background?: string;
+  /** Scrapbook lettering look (label maker, typewriter strip, ransom note…). */
+  look?: TextLook;
 }
+
+export type TextLook =
+  | 'plain' | 'label' | 'typewriter' | 'ransom' | 'stamp' | 'neon' | 'chalk' | 'sticker'
+  | 'highlight' | 'washi' | 'glitter' | 'retro' | 'rainbow';
 
 export type ShapeType = 'rect' | 'circle' | 'heart' | 'star' | 'scallop' | 'tape' | 'blob' | 'ticket';
 

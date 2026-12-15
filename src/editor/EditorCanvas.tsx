@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, type View } from '../state/store';
-import { canvasW, uid } from '../model/factory';
-import type { Layer, Stroke, Transform } from '../model/types';
+import { canvasW, textLayer, uid } from '../model/factory';
+import type { Layer, Stroke, TextLayer, Transform } from '../model/types';
 import { drawStroke, strokesNear } from '../ink/draw';
 import { clamp, rot } from '../lib/geometry';
 import { sampleColor } from '../lib/eyedrop';
 import { PageView } from '../render/PageView';
-import type { RenderEnv } from '../render/LayerView';
+import { layerTransform, type RenderEnv } from '../render/LayerView';
 import { SelectionOverlay } from './SelectionOverlay';
 
 type Pt = { x: number; y: number };
@@ -245,6 +245,18 @@ export function EditorCanvas() {
       return;
     }
 
+    if (s.tool === 'text' && !(s.settings.stylusOnly && e.pointerType === 'touch')) {
+      const t = textLayer(p.x, p.y, '', s.settings.lastFont || 'Caveat');
+      t.size = 72;
+      t.h = 100;
+      t.w = 700;
+      s.addLayer(t);
+      useStore.setState({ editingText: t.id, tool: 'select' });
+      gesture.current = { kind: 'none' };
+      tapInfo.current = null;
+      return;
+    }
+
     if (s.tool === 'eyedropper') {
       const c = await sampleColor(s.page()!, p.x, p.y);
       if (s.eyedropTarget) s.eyedropTarget(c);
@@ -462,7 +474,7 @@ export function EditorCanvas() {
     }
     if (isDouble) {
       const l = s.findLayer(ti.layer);
-      if (l?.kind === 'text') useStore.setState({ panel: 'inspector', selection: [l.id] });
+      if (l?.kind === 'text') useStore.setState({ editingText: l.id, selection: [l.id] });
     }
   };
 
@@ -532,6 +544,56 @@ export function EditorCanvas() {
         )}
       </div>
       <canvas ref={overlay} className="ink-overlay" />
+      <InlineTextEditor stage={stage} />
+    </div>
+  );
+}
+
+/** Typing straight onto the page: a textarea laid exactly over the text box. */
+function InlineTextEditor({ stage }: { stage: string }) {
+  const id = useStore((s) => s.editingText);
+  const journal = useStore((s) => s.journal);
+  const pageIndex = useStore((s) => s.pageIndex);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const l = id && journal ? (journal.pages[pageIndex]?.layers.find((x) => x.id === id) as TextLayer | undefined) : undefined;
+  useEffect(() => {
+    if (!id) return;
+    useStore.getState().checkpoint();
+    const t = setTimeout(() => {
+      ref.current?.focus();
+      ref.current?.select();
+    }, 30);
+    return () => clearTimeout(t);
+  }, [id]);
+  if (!l || l.kind !== 'text' || !journal) return null;
+  const done = () => {
+    const st = useStore.getState();
+    const cur = st.findLayer(l.id);
+    useStore.setState({ editingText: null });
+    if (cur && cur.kind === 'text' && !cur.text.trim()) {
+      st.select([cur.id]);
+      st.deleteSelection();
+    }
+  };
+  return (
+    <div className="stage inline-edit-stage" style={{ transform: stage, width: canvasW(journal), height: journal.pageH }}>
+      <style>{`[data-layer-id="${l.id}"] { visibility: hidden; }`}</style>
+      <textarea
+        ref={ref}
+        className="inline-text"
+        value={l.text}
+        placeholder="Type here…"
+        onPointerDown={(e) => e.stopPropagation()}
+        onChange={(e) => useStore.getState().updateLayer(l.id, { text: e.target.value }, false)}
+        onBlur={done}
+        onKeyDown={(e) => { if (e.key === 'Escape') (e.target as HTMLTextAreaElement).blur(); }}
+        style={{
+          position: 'absolute', left: 0, top: 0, width: l.w, minHeight: l.h, height: Math.max(l.h, l.size * l.lineHeight * (l.text.split('\n').length + 0.2)),
+          transform: layerTransform(l), transformOrigin: 'center center',
+          fontFamily: `'${l.font}', cursive`, fontSize: l.size, fontWeight: l.weight, color: l.look === 'rainbow' || l.look === 'glitter' ? '#3b2f2f' : l.color,
+          textAlign: l.align, letterSpacing: l.letterSpacing, lineHeight: l.lineHeight,
+        }}
+      />
     </div>
   );
 }

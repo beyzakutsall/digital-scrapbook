@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import type { BlendMode, Layer, MaskShape, ShapeLayer, TextLayer } from '../model/types';
-import { FONTS, dropPoint } from '../model/factory';
+import { FONTS, dropPoint, type FontCat } from '../model/factory';
+import { LOOKS } from '../render/textLooks';
 import { newSeed } from '../lib/geometry';
 import { importFont, pickFiles, registerAllCustomFonts } from '../lib/assets';
 import { ColorField } from './ColorField';
@@ -14,6 +15,36 @@ const BLENDS: BlendMode[] = [
   'soft-light', 'hard-light', 'difference', 'luminosity', 'color', 'hue', 'saturation',
 ];
 const MASKS: MaskShape[] = ['none', 'circle', 'rounded', 'heart', 'star', 'scallop', 'torn', 'stamp'];
+
+const CATS: { cat: FontCat | 'yours'; label: string }[] = [
+  { cat: 'hand', label: 'Handwriting' }, { cat: 'script', label: 'Script' }, { cat: 'display', label: 'Display' },
+  { cat: 'serif', label: 'Serif' }, { cat: 'type', label: 'Typewriter' }, { cat: 'sans', label: 'Sans' }, { cat: 'yours', label: 'Yours' },
+];
+
+/** Every font shown in itself, grouped; fonts without Turkish letters are marked. */
+function FontPicker({ value, custom, sample, onPick }: { value: string; custom: string[]; sample: string; onPick: (f: string) => void }) {
+  const cur = FONTS.find((f) => f.family === value);
+  const [cat, setCat] = useState<FontCat | 'yours'>(cur?.cat ?? (custom.includes(value) ? 'yours' : 'hand'));
+  const text = (sample.split('\n')[0] || 'Ağaç şişe İyi').slice(0, 18);
+  const list = cat === 'yours' ? custom.map((f) => ({ family: f, label: f, tr: undefined })) : FONTS.filter((f) => f.cat === cat);
+  return (
+    <div className="font-picker">
+      <div className="font-cats">
+        {CATS.filter((c) => c.cat !== 'yours' || custom.length).map((c) => (
+          <button key={c.cat} className={c.cat === cat ? 'on' : ''} onClick={() => setCat(c.cat)}>{c.label}</button>
+        ))}
+      </div>
+      <div className="font-list">
+        {list.map((f) => (
+          <button key={f.family} className={`font-item ${f.family === value ? 'on' : ''}`} onClick={() => onPick(f.family)}>
+            <span className="font-sample" style={{ fontFamily: `'${f.family}'` }}>{text}</span>
+            <small>{f.label}{f.tr === false ? ' · no ğ/ş' : ''}</small>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function TextProps({ l, live }: { l: TextLayer; live: (p: Partial<TextLayer>) => void }) {
   const [customFonts, setCustomFonts] = useState<string[]>([]);
@@ -30,13 +61,16 @@ function TextProps({ l, live }: { l: TextLayer; live: (p: Partial<TextLayer>) =>
         onFocus={() => useStore.getState().checkpoint()}
         onChange={(e) => live({ text: e.target.value })}
       />
-      <label className="field">
-        <span className="field-label">Font</span>
-        <select value={l.font} onChange={(e) => useStore.getState().updateLayer(l.id, { font: e.target.value })}>
-          {FONTS.map((f) => <option key={f.family} value={f.family} style={{ fontFamily: f.family }}>{f.label}</option>)}
-          {customFonts.map((f) => <option key={f} value={f}>{f} (yours)</option>)}
-        </select>
-      </label>
+      <div className="look-grid">
+        {LOOKS.map((lk) => (
+          <button key={lk.look} className={`look-chip ${(l.look ?? 'plain') === lk.look ? 'on' : ''}`}
+            onClick={() => useStore.getState().updateLayer(l.id, lk.preset)}>{lk.label}</button>
+        ))}
+      </div>
+      <FontPicker value={l.font} custom={customFonts} sample={l.text} onPick={(f) => {
+        useStore.getState().updateLayer(l.id, { font: f });
+        useStore.getState().updateSettings({ lastFont: f });
+      }} />
       <button
         className="btn subtle"
         onClick={async () => {

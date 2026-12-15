@@ -110,6 +110,7 @@ export interface Settings {
   showcaseVersion: number;  // last showcase journal generation installed
   canvaProxy: string;       // base URL of the Canva sign-in helper (optional)
   pen: PenSettings;
+  lastFont: string;          // the font new text boxes start with
 }
 
 export interface PenSettings {
@@ -125,6 +126,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stylusOnly: false, recentColors: [], folders: [], importedPack: [], showcaseMade: false,
   sound: false, soundVolume: 0.7, haptics: true, quality: 'high', autoUpdate: true, showcaseVersion: 1, canvaProxy: '',
   pen: { type: 'gel', color: '#2b2b2b', size: 7, opacity: 1, rainbow: null, sizes: {} },
+  lastFont: 'Caveat',
 };
 
 export const settingsRepo = {

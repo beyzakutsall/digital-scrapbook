@@ -5,7 +5,7 @@ import type { InkLayer, Journal, JournalSummary, Layer, Page, Palette, Stroke } 
 import { rot } from '../lib/geometry';
 import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
 
-export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase';
+export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase' | 'text';
 export type Mode = 'edit' | 'play';
 export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector' | 'popups';
 
@@ -41,6 +41,8 @@ interface State {
   eyedropTarget: ((c: string) => void) | null;
   /** Drawing a motion path for a behaviour: points are page coordinates. */
   pathEdit: { layerId: string; behaviorId: string; points: [number, number][] } | null;
+  /** Text box being typed into right on the page. */
+  editingText: string | null;
 }
 
 interface Actions {
@@ -152,6 +154,7 @@ export const useStore = create<State & Actions>((set, get) => {
     saving: false,
     eyedropTarget: null,
     pathEdit: null,
+    editingText: null,
 
     boot() {
       bootPromise ??= (async () => {
