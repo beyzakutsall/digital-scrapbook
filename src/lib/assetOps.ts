@@ -3,7 +3,10 @@ import { uid } from '../model/factory';
 import type { AssetMeta, ImageLayer } from '../model/types';
 import { assetsRepo } from '../storage/repo';
 import { loadImage } from './assets';
-import { makeSticker, removeBackground, trimTransparent, type StickerOptions } from './imageOps';
+import { makeSticker, removeBackground, trimWithRect, type StickerOptions } from './imageOps';
+
+export interface Crop { x: number; y: number; w: number; h: number; srcW: number; srcH: number }
+const lastCrop = new Map<string, Crop>();
 
 export const FOLDERS = ['Stickers', 'Cutouts', 'Washi', 'Frames', 'Backgrounds', 'Photos', 'Canva', 'Pinterest', 'Shared'];
 
@@ -49,9 +52,12 @@ export function cutOut(meta: AssetMeta) {
     cv.width = img.naturalWidth;
     cv.height = img.naturalHeight;
     cv.getContext('2d')!.drawImage(img, 0, 0);
-    const trimmed = trimTransparent(cv, 2);
+    // ignore faint residue (shadows, steam) when deciding the new bounds
+    const { canvas: trimmed, rect } = trimWithRect(cv, 2, 40);
     const blob = await new Promise<Blob>((r) => trimmed.toBlob((b) => r(b!), 'image/png'));
-    return saveDerived(meta, blob, '(cut-out)', 'Cutouts');
+    const saved = await saveDerived(meta, blob, '(cut-out)', 'Cutouts');
+    lastCrop.set(saved.id, { ...rect, srcW: cv.width, srcH: cv.height });
+    return saved;
   });
 }
 
@@ -66,13 +72,26 @@ export function stickerize(meta: AssetMeta, opt: StickerOptions) {
   });
 }
 
-/** Swap an image layer to a new asset, keeping its on-page size for the visible content. */
-export function replaceLayerAsset(l: ImageLayer, next: AssetMeta) {
+/** Swap an image layer to a new asset. If the new image is a crop of the old one,
+ *  the layer shrinks and shifts so the subject stays exactly where it was. */
+export function replaceLayerAsset(l: ImageLayer, next: AssetMeta, crop?: Crop) {
   const s = useStore.getState();
-  const k = l.w / Math.max(1, l.h);
+  if (crop) {
+    const kx = l.w / crop.srcW, ky = l.h / crop.srcH;
+    const w = crop.w * kx, h = crop.h * ky;
+    // offset of the crop centre from the old centre, in layer space → page space
+    let ox = (crop.x + crop.w / 2 - crop.srcW / 2) * kx * l.t.scale;
+    const oy = (crop.y + crop.h / 2 - crop.srcH / 2) * ky * l.t.scale;
+    if (l.t.flipX) ox = -ox;
+    const a = (l.t.rotation * Math.PI) / 180;
+    const dx = ox * Math.cos(a) - oy * Math.sin(a), dy = ox * Math.sin(a) + oy * Math.cos(a);
+    s.updateLayer(l.id, {
+      assetId: next.id, w, h, outline: undefined, t: { ...l.t, x: l.t.x + dx, y: l.t.y + dy },
+    } as Partial<ImageLayer>);
+    return;
+  }
   const ratio = (next.w ?? 1) / Math.max(1, next.h ?? 1);
-  const w = l.w, h = Math.round(w / ratio);
-  s.updateLayer(l.id, { assetId: next.id, w, h: isFinite(h) ? h : l.w / k, outline: undefined } as Partial<ImageLayer>);
+  s.updateLayer(l.id, { assetId: next.id, w: l.w, h: Math.round(l.w / ratio), outline: undefined } as Partial<ImageLayer>);
 }
 
 /** One-tap actions on the selected photo layer. */
@@ -81,9 +100,17 @@ export async function cutOutLayer(l: ImageLayer, sticker?: StickerOptions) {
   if (!meta) return;
   const cut = await cutOut(meta);
   if (!cut) return;
+  const crop = lastCrop.get(cut.id);
   const final = sticker ? await stickerize(cut, sticker) : cut;
   if (final) {
-    replaceLayerAsset(l, final);
+    if (final === cut) replaceLayerAsset(l, final, crop);
+    else {
+      // sticker adds a border around the cut-out: keep the subject size, grow the box
+      replaceLayerAsset(l, cut, crop);
+      const after = useStore.getState().findLayer(l.id) as ImageLayer;
+      const k = (final.w ?? 1) / Math.max(1, cut.w ?? 1);
+      useStore.getState().updateLayer(l.id, { assetId: final.id, w: after.w * k, h: after.w * k * ((final.h ?? 1) / Math.max(1, final.w ?? 1)) } as Partial<ImageLayer>);
+    }
     useStore.getState().notify(sticker ? 'Sticker made ✂︎ (saved to Stickers)' : 'Background removed (saved to Cutouts)');
   }
 }

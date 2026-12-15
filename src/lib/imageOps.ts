@@ -24,27 +24,32 @@ export async function removeBackground(input: Blob, onProgress?: (pct: number) =
 }
 
 /** Trims fully transparent borders so the layer box hugs the subject. */
-export function trimTransparent(cv: HTMLCanvasElement, pad = 0): HTMLCanvasElement {
+export function trimTransparent(cv: HTMLCanvasElement, pad = 0, threshold = 8): HTMLCanvasElement {
+  return trimWithRect(cv, pad, threshold).canvas;
+}
+
+/** Like trimTransparent, but also reports the kept rectangle in source pixels. */
+export function trimWithRect(cv: HTMLCanvasElement, pad = 0, threshold = 8) {
   const ctx = cv.getContext('2d', { willReadFrequently: true })!;
   const { width: w, height: h } = cv;
   const d = ctx.getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (d[(y * w + x) * 4 + 3] > 8) {
+    if (d[(y * w + x) * 4 + 3] > threshold) {
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
       if (y < y0) y0 = y;
       if (y > y1) y1 = y;
     }
   }
-  if (x1 < 0) return cv;
+  if (x1 < 0) return { canvas: cv, rect: { x: 0, y: 0, w, h } };
   x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
   x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
   const out = document.createElement('canvas');
   out.width = x1 - x0 + 1;
   out.height = y1 - y0 + 1;
   out.getContext('2d')!.drawImage(cv, -x0, -y0);
-  return out;
+  return { canvas: out, rect: { x: x0, y: y0, w: out.width, h: out.height } };
 }
 
 export interface StickerOptions {
