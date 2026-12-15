@@ -1,5 +1,6 @@
 import type { AssetMeta, Journal, JournalSummary, Palette } from '../model/types';
 import { backend } from './backend';
+import { migrate } from '../model/migrate';
 
 // On-disk layout (inside the app's private data folder):
 //   journals/<id>.json     full journal document
@@ -23,7 +24,7 @@ async function readJson<T>(path: string, fallback: T): Promise<T> {
 
 export function summarize(j: Journal): JournalSummary {
   return {
-    id: j.id, title: j.title, cover: j.cover, pageW: j.pageW, pageH: j.pageH,
+    id: j.id, title: j.title, cover: j.cover, layout: j.layout, pageW: j.pageW, pageH: j.pageH,
     pageCount: j.pages.length, updatedAt: j.updatedAt,
   };
 }
@@ -38,8 +39,9 @@ export const journalsRepo = {
     }
     return out.sort((a, b) => b.updatedAt - a.updatedAt);
   },
-  load(id: string) {
-    return readJson<Journal | null>(`${JOURNALS}/${id}.json`, null);
+  async load(id: string) {
+    const j = await readJson<Journal | null>(`${JOURNALS}/${id}.json`, null);
+    return j ? migrate(j) : null;
   },
   async save(j: Journal) {
     await backend.writeText(`${JOURNALS}/${j.id}.json`, JSON.stringify(j));

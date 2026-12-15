@@ -40,8 +40,10 @@ export function defaultPaper(): PaperSpec {
   return { texture: 'plain', color: '#fbf8f1', edge: 'clean', seed: newSeed() };
 }
 
-export function newPage(paper?: Partial<PaperSpec>): Page {
-  return { id: uid(), paper: { ...defaultPaper(), ...paper }, layers: [] };
+export function newPage(paper?: Partial<PaperSpec>, spread = false): Page {
+  const p: Page = { id: uid(), paper: { ...defaultPaper(), ...paper }, layers: [] };
+  if (spread) p.paperRight = { ...p.paper, seed: newSeed() };
+  return p;
 }
 
 export function defaultCover(title: string): CoverSpec {
@@ -50,14 +52,22 @@ export function defaultCover(title: string): CoverSpec {
   };
 }
 
-export function newJournal(title: string, w: number, h: number): Journal {
+export function newJournal(title: string, w: number, h: number, layout: Journal['layout'] = 'spread'): Journal {
   const now = Date.now();
+  const spread = layout === 'spread';
   return {
-    id: uid(), title, pageW: w, pageH: h, cover: defaultCover(title),
-    pages: [newPage(), newPage({ texture: 'dotgrid', color: '#fbfaf6' })],
+    id: uid(), title, schema: 2, layout, binding: 'stitched', pageW: w, pageH: h, cover: defaultCover(title),
+    pages: [newPage({}, spread), newPage({ texture: 'dotgrid', color: '#fbfaf6' }, spread)],
     createdAt: now, updatedAt: now,
   };
 }
+
+/** Width of the editing canvas: one page, or two side by side. */
+export const canvasW = (j: Pick<Journal, 'layout' | 'pageW'>) => (j.layout === 'spread' ? j.pageW * 2 : j.pageW);
+export const isSpread = (j: Pick<Journal, 'layout'>) => j.layout === 'spread';
+/** Where new things land: page centre, or the right-hand page of a spread. */
+export const dropPoint = (j: Pick<Journal, 'layout' | 'pageW' | 'pageH'>): [number, number] =>
+  [isSpread(j) ? j.pageW * 1.5 : j.pageW / 2, j.pageH / 2];
 
 const base = (name: string, w: number, h: number, x: number, y: number) => ({
   id: uid(), name, w, h, t: { x, y, rotation: 0, scale: 1 }, opacity: 1, blend: 'normal' as const,

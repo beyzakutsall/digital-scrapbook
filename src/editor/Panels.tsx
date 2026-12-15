@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../state/store';
 import type { CoverSpec, Palette, PaperSpec, ShapeType } from '../model/types';
-import { BUILTIN_PALETTES, FONTS, shapeLayer, textLayer, uid } from '../model/factory';
+import { BUILTIN_PALETTES, FONTS, shapeLayer, textLayer, uid, canvasW, dropPoint, isSpread } from '../model/factory';
 import { PAPER_PRESETS } from '../lib/paper';
 import { importImage, pickFiles } from '../lib/assets';
 import { newSeed } from '../lib/geometry';
@@ -72,7 +72,7 @@ export function AddPanel() {
   const journal = useStore((s) => s.journal)!;
   const active = useStore((s) => s.activeColor);
   const s = useStore.getState();
-  const cx = journal.pageW / 2, cy = journal.pageH / 2;
+  const [cx, cy] = dropPoint(journal);
   const jitter = () => (Math.random() - 0.5) * 120;
   return (
     <Sheet title="Add" onClose={() => s.setPanel('shapes')}>
@@ -211,7 +211,7 @@ export function PagesPanel() {
         {journal.pages.map((p, i) => (
           <div key={p.id} className={`page-cell ${i === pageIndex ? 'on' : ''}`}>
             <button onClick={() => s.setPage(i)}>
-              <PageThumb page={p} w={journal.pageW} h={journal.pageH} width={130} />
+              <PageThumb page={p} w={canvasW(journal)} h={journal.pageH} width={isSpread(journal) ? 240 : 130} />
             </button>
             <div className="row center">
               <button className="icon-btn tiny" disabled={i === 0} onClick={() => s.movePage(i, i - 1)}><Icon name="back" size={16} /></button>

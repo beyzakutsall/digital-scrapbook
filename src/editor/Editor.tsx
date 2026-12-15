@@ -7,6 +7,8 @@ import { AssetsPanel } from './AssetsPanel';
 import { AddPanel, CoverPanel, PagesPanel, PalettesPanel, PaperPanel } from './Panels';
 import { addImagesFromFiles, addImagesFromPicker, pasteFromClipboard } from './imageActions';
 import { Reader } from '../reader/Reader';
+import { BookReader } from '../book/BookReader';
+import { isSpread } from '../model/factory';
 import { Icon } from '../ui/Icon';
 
 const RAIL: { panel: Panel; icon: string; label: string }[] = [
@@ -169,6 +171,8 @@ export function Editor() {
           {panel === 'pages' && <PagesPanel />}
           {panel === 'cover' && <CoverPanel />}
         </div>
+      ) : isSpread(journal) ? (
+        <BookReader />
       ) : (
         <Reader />
       )}

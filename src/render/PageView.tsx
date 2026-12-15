@@ -75,10 +75,23 @@ export function PageView({ page, w, h, env, clip }: Props) {
 
   return (
     <div className="page" ref={root} style={{ position: 'relative', width: w, height: h }}>
-      <PaperView paper={page.paper} w={w} h={h} />
+      {page.paperRight ? (
+        <>
+          <div style={{ position: 'absolute', left: 0, top: 0, width: w / 2, height: h }}>
+            <PaperView paper={page.paper} w={w / 2} h={h} />
+          </div>
+          <div style={{ position: 'absolute', left: w / 2, top: 0, width: w / 2, height: h }}>
+            <PaperView paper={page.paperRight} w={w / 2} h={h} />
+          </div>
+          <div className="gutter-shade" style={{ left: w / 2 - h * 0.06, width: h * 0.12, height: h }} />
+        </>
+      ) : (
+        <PaperView paper={page.paper} w={w} h={h} />
+      )}
       <div className="page-layers" style={{ position: 'absolute', inset: 0, overflow: clip ? 'hidden' : 'visible' }}>
         {page.layers.map((l) => <LayerView key={l.id} l={l} env={env} top />)}
       </div>
+      {page.paperRight && <div className="gutter-fold" style={{ left: w / 2 - h * 0.025, width: h * 0.05, height: h }} />}
       {env.playing && (
         <canvas
           ref={overlay} width={Math.round(w / 2)} height={Math.round(h / 2)}

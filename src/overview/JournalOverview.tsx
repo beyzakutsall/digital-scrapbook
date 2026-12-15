@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { PageThumb } from '../render/PageThumb';
+import { canvasW } from '../model/factory';
 import { Icon } from '../ui/Icon';
 
 /** Journal home: pages fanned out in a 3D carousel. Swipe to browse, tap the
@@ -23,9 +24,10 @@ export function JournalOverview() {
     return () => ro.disconnect();
   }, []);
 
-  const cardH = Math.min(size.h * 0.72, 560);
-  const cardW = (cardH * journal.pageW) / journal.pageH;
-  const spacing = cardW * 0.62;
+  const cw = canvasW(journal);
+  const cardW = Math.min((Math.min(size.h * 0.72, 560) * cw) / journal.pageH, size.w * 0.62);
+  const cardH = (cardW * journal.pageH) / cw;
+  const spacing = cardW * (cw > journal.pageW ? 0.45 : 0.62);
 
   const snap = (p: number) => Math.max(0, Math.min(n - 1, Math.round(p)));
 
@@ -97,7 +99,7 @@ export function JournalOverview() {
                 filter: `brightness(${1 - Math.min(a, 4) * 0.06})`,
               }}
             >
-              <PageThumb page={p} w={journal.pageW} h={journal.pageH} width={cardW} />
+              <PageThumb page={p} w={cw} h={journal.pageH} width={cardW} />
             </div>
           );
         })}

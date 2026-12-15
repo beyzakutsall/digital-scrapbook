@@ -1,0 +1,111 @@
+// Page snapshots ("rasterizer"). A page is rendered off-screen with the same React
+// components as on screen, then captured to a canvas with modern-screenshot. Used for
+// the 3D page turn (the turning leaf wears the snapshot), exports and thumbnails.
+// Results are cached per page object: pages are immutable, so an edit = a new object.
+
+import { useEffect, useRef, useState } from 'react';
+import { domToCanvas } from 'modern-screenshot';
+import type { Page } from '../model/types';
+import { PageView } from './PageView';
+import type { RenderEnv } from './LayerView';
+
+interface Job {
+  page: Page;
+  w: number;
+  h: number;
+  scale: number;
+  resolve: (c: HTMLCanvasElement) => void;
+  reject: (e: unknown) => void;
+}
+
+const cache = new WeakMap<Page, Map<number, Promise<HTMLCanvasElement>>>();
+const queue: Job[] = [];
+let wake: (() => void) | null = null;
+
+const env: RenderEnv = { playing: false };
+
+/** Snapshot of a whole page canvas (a spread = both pages) at `scale` × page units. */
+export function snapshotPage(page: Page, w: number, h: number, scale = 1): Promise<HTMLCanvasElement> {
+  let byScale = cache.get(page);
+  if (!byScale) cache.set(page, (byScale = new Map()));
+  const hit = byScale.get(scale);
+  if (hit) return hit;
+  const p = new Promise<HTMLCanvasElement>((resolve, reject) => {
+    queue.push({ page, w, h, scale, resolve, reject });
+    wake?.();
+  });
+  byScale.set(scale, p);
+  p.catch(() => byScale!.delete(scale));
+  return p;
+}
+
+/** Splits a spread snapshot into its left and right page. */
+export function splitSpread(c: HTMLCanvasElement): [HTMLCanvasElement, HTMLCanvasElement] {
+  const half = Math.floor(c.width / 2);
+  const mk = (sx: number) => {
+    const o = document.createElement('canvas');
+    o.width = half;
+    o.height = c.height;
+    o.getContext('2d')!.drawImage(c, sx, 0, half, c.height, 0, 0, half, c.height);
+    return o;
+  };
+  return [mk(0), mk(c.width - half)];
+}
+
+async function settle(node: HTMLElement) {
+  const imgs = Array.from(node.querySelectorAll('img'));
+  await Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : i.decode().catch(() => undefined))));
+  await document.fonts.ready;
+  // let modules draw a frame and paper textures load
+  await new Promise((r) => setTimeout(r, 120));
+  await new Promise((r) => requestAnimationFrame(() => r(null)));
+}
+
+/** Mount once near the app root: renders queued pages off-screen and captures them. */
+export function SnapshotHost() {
+  const [job, setJob] = useState<Job | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const next = () => setJob((cur) => cur ?? queue.shift() ?? null);
+    wake = next;
+    next();
+    return () => {
+      wake = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!job || !box.current) return;
+    let alive = true;
+    const node = box.current.firstElementChild as HTMLElement;
+    void (async () => {
+      try {
+        await settle(node);
+        const canvas = await domToCanvas(node, {
+          scale: job.scale,
+          width: job.w,
+          height: job.h,
+          backgroundColor: null,
+          timeout: 8000,
+        });
+        job.resolve(canvas);
+      } catch (e) {
+        job.reject(e);
+      }
+      if (alive) setJob(queue.shift() ?? null);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [job]);
+
+  if (!job) return null;
+  return (
+    <div ref={box} aria-hidden style={{ position: 'fixed', left: -30000, top: 0, width: job.w, height: job.h, pointerEvents: 'none' }}>
+      <div style={{ width: job.w, height: job.h, position: 'relative', overflow: 'hidden' }}>
+        <PageView page={job.page} w={job.w} h={job.h} env={env} clip />
+      </div>
+    </div>
+  );
+}

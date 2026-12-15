@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { cloneLayer, groupLayer, newJournal, newPage, uid } from '../model/factory';
+import { canvasW, cloneLayer, groupLayer, isSpread, newJournal, newPage, uid } from '../model/factory';
+import { toSpreadCopy } from '../model/migrate';
 import type { Journal, JournalSummary, Layer, Page, Palette } from '../model/types';
 import { rot } from '../lib/geometry';
 import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
@@ -47,7 +48,8 @@ interface Actions {
   /** Write the open journal now (app going to background). */
   flushSave(): Promise<void>;
   refreshLibrary(): Promise<void>;
-  createJournal(title: string, w: number, h: number): Promise<void>;
+  createJournal(title: string, w: number, h: number, layout?: Journal['layout']): Promise<void>;
+  makeSpreadCopy(id: string): Promise<void>;
   openJournal(id: string): Promise<void>;
   closeJournal(): void;
   deleteJournal(id: string): Promise<void>;
@@ -152,11 +154,11 @@ export const useStore = create<State & Actions>((set, get) => {
       const [palettes, settings] = await Promise.all([palettesRepo.list(), settingsRepo.load()]);
       set({ palettes, settings });
       await get().refreshLibrary();
-      if (!settings.showcaseMade) {
-        const { createShowcase } = await import('../showcase/showcase');
+      if (!settings.showcaseMade || settings.showcaseVersion < 2) {
+        const { createShowcaseBook } = await import('../showcase/showcase');
         try {
-          await createShowcase();
-          get().updateSettings({ showcaseMade: true });
+          await createShowcaseBook();
+          get().updateSettings({ showcaseMade: true, showcaseVersion: 2 });
           await get().refreshLibrary();
         } catch (e) {
           console.error('showcase', e);
@@ -174,8 +176,8 @@ export const useStore = create<State & Actions>((set, get) => {
     async refreshLibrary() {
       set({ library: await journalsRepo.list() });
     },
-    async createJournal(title, w, h) {
-      const j = newJournal(title || 'Untitled journal', w, h);
+    async createJournal(title, w, h, layout = 'spread') {
+      const j = newJournal(title || 'Untitled journal', w, h, layout);
       await journalsRepo.save(j);
       await get().refreshLibrary();
       await get().openJournal(j.id);
@@ -193,6 +195,12 @@ export const useStore = create<State & Actions>((set, get) => {
     },
     async deleteJournal(id) {
       await journalsRepo.remove(id);
+      await get().refreshLibrary();
+    },
+    async makeSpreadCopy(id) {
+      const j = await journalsRepo.load(id);
+      if (!j || isSpread(j)) return;
+      await journalsRepo.save(toSpreadCopy(j));
       await get().refreshLibrary();
     },
     async duplicateJournal(id) {
@@ -250,7 +258,7 @@ export const useStore = create<State & Actions>((set, get) => {
       const at = (after ?? get().pageIndex) + 1;
       get().mutate((j) => {
         const prev = j.pages[at - 1];
-        j.pages.splice(at, 0, newPage(prev ? { texture: prev.paper.texture, color: prev.paper.color, edge: prev.paper.edge } : {}));
+        j.pages.splice(at, 0, newPage(prev ? { texture: prev.paper.texture, color: prev.paper.color, edge: prev.paper.edge } : {}, isSpread(j)));
       });
       set({ pageIndex: at, selection: [] });
     },
@@ -410,7 +418,7 @@ export const useStore = create<State & Actions>((set, get) => {
     fitView(vw, vh) {
       const j = get().journal;
       if (!j) return;
-      const zoom = Math.min((vw - 48) / j.pageW, (vh - 48) / j.pageH);
+      const zoom = Math.min((vw - 48) / canvasW(j), (vh - 48) / j.pageH);
       set({ view: { zoom, x: 0, y: 0, rotation: 0 } });
     },
     setActiveColor(c) {

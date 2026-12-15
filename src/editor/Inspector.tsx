@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import type { BlendMode, Layer, MaskShape, ShapeLayer, TextLayer } from '../model/types';
-import { FONTS } from '../model/factory';
+import { FONTS, dropPoint } from '../model/factory';
 import { newSeed } from '../lib/geometry';
 import { importFont, pickFiles, registerAllCustomFonts } from '../lib/assets';
 import { ColorField } from './ColorField';
@@ -149,7 +149,8 @@ export function Inspector() {
           <button className="btn subtle" onClick={() => up({ t: { ...l.t, flipX: !l.t.flipX } })}>Flip</button>
           <button className="btn subtle" onClick={() => {
             const j = useStore.getState().journal!;
-            up({ t: { ...l.t, x: j.pageW / 2, y: j.pageH / 2 } });
+            const [cx, cy] = dropPoint(j);
+            up({ t: { ...l.t, x: cx, y: cy } });
           }}>Centre on page</button>
         </div>
         <label className="field">

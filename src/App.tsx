@@ -9,6 +9,7 @@ import { collectInbox, syncCanvaPack } from './lib/inbox';
 import { checkForUpdate, markReady } from './update/ota';
 import { UpdateBanner } from './update/UpdateBanner';
 import { prefetchBgModel } from './lib/bgModel';
+import { SnapshotHost } from './render/snapshot';
 
 export default function App() {
   const screen = useStore((s) => s.screen);
@@ -57,6 +58,7 @@ export default function App() {
     <>
       {screen === 'library' ? <Library /> : screen === 'overview' ? <JournalOverview /> : <Editor />}
       <UpdateBanner />
+      <SnapshotHost />
       {toast && <div className="toast">{toast}</div>}
       {busy && <div className="busy"><div className="busy-card"><span className="spinner" />{busy}</div></div>}
     </>

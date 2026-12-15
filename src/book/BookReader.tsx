@@ -1,0 +1,371 @@
+// Two-page book reader. At rest the open spread is the live DOM page (everything stays
+// interactive) and a transparent WebGL layer on top draws only the paper pop-ups that
+// stand in the gutter. When a page is turned, the stage swaps to snapshots: the leaf is
+// a real curling sheet wearing both pages, and the pop-ups fold and unfold with it.
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { domToCanvas } from 'modern-screenshot';
+import { useStore } from '../state/store';
+import { PageView } from '../render/PageView';
+import { CoverView } from '../render/CoverView';
+import type { RenderEnv } from '../render/LayerView';
+import type { Page, Popup } from '../model/types';
+import { Icon } from '../ui/Icon';
+import { BookStage, type FlipSetup } from './BookStage';
+import { AssetTextures } from './popupTextures';
+import { angleForEdgeX } from './curl';
+import { snapshotPage, splitSpread } from '../render/snapshot';
+import { play } from '../fx/sound';
+import { haptic } from '../fx/haptics';
+
+const BEND = 0.9;
+
+interface FlipState {
+  lo: number;                 // the turning leaf sits between spread lo and lo + 1 (lo = -1: cover)
+  a: number;                  // 0 = leaf on the right (spread lo open) … π = on the left (lo + 1)
+  twist: number;
+  ready: boolean;
+  drag: { id: number; x0: number; edge0: number; lastX: number; lastT: number; vx: number } | null;
+  anim: { from: number; to: number; t0: number; dur: number } | null;
+}
+
+const splitCache = new WeakMap<HTMLCanvasElement, [HTMLCanvasElement, HTMLCanvasElement]>();
+const halves = (c: HTMLCanvasElement) => {
+  let h = splitCache.get(c);
+  if (!h) splitCache.set(c, (h = splitSpread(c)));
+  return h;
+};
+
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+export function BookReader() {
+  const journal = useStore((s) => s.journal)!;
+  const quality = useStore((s) => s.settings.quality);
+  const startPage = useStore((s) => s.pageIndex);
+  const last = journal.pages.length - 1;
+  const [pos, setPos] = useState(Math.min(startPage, last));
+  const [flipping, setFlipping] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const stageEl = useRef<HTMLDivElement>(null);
+  const canvasEl = useRef<HTMLCanvasElement>(null);
+  const coverEl = useRef<HTMLDivElement>(null);   // off-screen copy used for the snapshot
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const stage = useRef<BookStage | null>(null);
+  const textures = useRef<AssetTextures | null>(null);
+  const flip = useRef<FlipState | null>(null);
+  const posRef = useRef(pos);
+  posRef.current = pos;
+
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  const k = size.w ? Math.min((size.w - 120) / (journal.pageW * 2), (size.h - 110) / journal.pageH) : 0.2;
+  const W = journal.pageW * k, H = journal.pageH * k;
+  const dpr = quality === 'battery' ? 1 : Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.5);
+  const snapScale = Math.round(Math.min(2, k * dpr) * 20) / 20;
+
+  const env = useMemo<RenderEnv>(() => ({
+    playing: true,
+    onModuleConfig: (id, patch) => useStore.getState().updateLayer(id, (l) => {
+      if (l.kind === 'module') l.config = { ...l.config, ...patch };
+    }, false),
+  }), []);
+
+  const popupsAt = (i: number): Popup[] => {
+    const pages = useStore.getState().journal?.pages ?? [];
+    return i >= 0 && i < pages.length ? pages[i].popups ?? [] : [];
+  };
+
+  // ---- three.js stage -----------------------------------------------------------
+  useEffect(() => {
+    const tx = new AssetTextures();
+    textures.current = tx;
+    const st = new BookStage(canvasEl.current!, tx, quality);
+    stage.current = st;
+    return () => {
+      st.dispose();
+      tx.dispose();
+      stage.current = null;
+    };
+  }, [quality]);
+
+  useEffect(() => {
+    const st = stage.current;
+    if (!st || !size.w) return;
+    st.resize(size.w, size.h, W, H, k);
+    if (!flip.current) st.showResting(popupsAt(posRef.current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.w, size.h, W, H, k, quality]);
+
+  // pop-ups of the open spread (also when the page content changes)
+  useEffect(() => {
+    if (!flip.current) stage.current?.showResting(popupsAt(pos));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, journal.pages]);
+
+  // keep the editor on the spread being read
+  useEffect(() => {
+    if (pos >= 0 && pos !== useStore.getState().pageIndex) useStore.getState().setPage(pos);
+  }, [pos]);
+
+  // ---- snapshots ------------------------------------------------------------------
+  const snap = (i: number) => snapshotPage(journal.pages[i], journal.pageW * 2, journal.pageH, snapScale).then(halves);
+  const coverCache = useRef<{ key: unknown; c: Promise<HTMLCanvasElement> } | null>(null);
+  const coverSnap = () => {
+    if (coverCache.current?.key === journal.cover && coverEl.current) return coverCache.current.c;
+    const node = coverEl.current;
+    const c = node
+      ? domToCanvas(node, { scale: dpr, backgroundColor: null })
+      : Promise.resolve(Object.assign(document.createElement('canvas'), { width: 4, height: 4 }));
+    coverCache.current = { key: journal.cover, c };
+    return c;
+  };
+
+  // warm the neighbours once the live page has settled
+  useEffect(() => {
+    const t = setTimeout(() => {
+      for (const i of [pos + 1, pos - 1, pos]) if (i >= 0 && i <= last) void snap(i).catch(() => undefined);
+      if (pos <= 0) void coverSnap().catch(() => undefined);
+    }, 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, journal.pages, snapScale]);
+
+  const setupFor = async (lo: number): Promise<FlipSetup> => {
+    if (lo < 0) {
+      const [cover, [l0, r0]] = await Promise.all([coverSnap(), snap(0)]);
+      return { dir: 1, left: null, right: r0, front: cover, back: l0, popupsLeftOfLeaf: [], popupsRightOfLeaf: popupsAt(0) };
+    }
+    const [[la, ra], [lb, rb]] = await Promise.all([snap(lo), snap(lo + 1)]);
+    return { dir: 1, left: la, right: rb, front: ra, back: lb, popupsLeftOfLeaf: popupsAt(lo), popupsRightOfLeaf: popupsAt(lo + 1) };
+  };
+
+  const startFlip = (lo: number, a: number, twist: number): FlipState => {
+    const f: FlipState = { lo, a, twist, ready: false, drag: null, anim: null };
+    flip.current = f;
+    void setupFor(lo).then((setup) => {
+      if (flip.current !== f || !stage.current) return;
+      stage.current.beginFlip(setup);
+      f.ready = true;
+      if (f.anim) f.anim.t0 = performance.now();   // the turn starts when the pages are ready
+      setFlipping(true);
+    }).catch((e) => {
+      console.error('flip', e);
+      if (flip.current === f) flip.current = null;
+    });
+    return f;
+  };
+
+  const finish = (f: FlipState) => {
+    const newPos = f.a > Math.PI / 2 ? f.lo + 1 : f.lo;
+    setPos(newPos);
+    // let React paint the new spread under the snapshot planes, then reveal it
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      if (flip.current !== f) return;
+      flip.current = null;
+      setFlipping(false);
+      requestAnimationFrame(() => {
+        if (!flip.current) stage.current?.showResting(popupsAt(newPos));
+      });
+    }, 70)));
+  };
+
+  const animateTo = (f: FlipState, to: number, dur?: number) => {
+    const d = dur ?? 140 + 520 * Math.abs(to - f.a) / Math.PI;
+    f.anim = { from: f.a, to, t0: performance.now(), dur: d };
+  };
+
+  // ---- render loop ------------------------------------------------------------------
+  useEffect(() => {
+    let raf = 0;
+    let prev = performance.now();
+    let skip = false;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const st = stage.current;
+      if (!st) return;
+      if (quality === 'battery' && (skip = !skip)) return;
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      const f = flip.current;
+      if (f?.anim && f.ready) {
+        const t = Math.min(1, (now - f.anim.t0) / f.anim.dur);
+        const e = f.drag === null && f.anim.dur > 650 ? easeInOut(t) : easeOut(t);
+        f.a = f.anim.from + (f.anim.to - f.anim.from) * e;
+        if (t >= 1) {
+          f.anim = null;
+          finish(f);
+        }
+      }
+      if (f) {
+        st.setCurl(f.a, f.twist);
+        // a closed book sits centred; it slides over as the cover opens
+        const tx = f.lo === -1 ? -(W / 2) * (1 - f.a / Math.PI) : 0;
+        if (stageEl.current) stageEl.current.style.transform = `translateX(${tx}px)`;
+      }
+      if ((f && f.ready) || st.hasPopups) st.render(dt);
+      else if (!f) st.renderer.clear();
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quality, W]);
+
+  // resting position of the stage (closed book centred)
+  useLayoutEffect(() => {
+    if (!flip.current && stageEl.current) stageEl.current.style.transform = `translateX(${pos < 0 ? -W / 2 : 0}px)`;
+  }, [pos, W]);
+
+  // tilt the tablet → pop-ups lean and sway
+  useEffect(() => {
+    let base: { x: number; y: number } | null = null;
+    const onTilt = (e: DeviceOrientationEvent) => {
+      const st = stage.current;
+      if (!st || e.beta == null || e.gamma == null) return;
+      const ang = (screen.orientation?.angle ?? 0) % 360;
+      let gx = e.gamma, gy = e.beta;
+      if (ang === 90) [gx, gy] = [gy, -gx];
+      else if (ang === 270 || ang === -90) [gx, gy] = [-gy, gx];
+      else if (ang === 180) [gx, gy] = [-gx, -gy];
+      base ??= { x: gx, y: gy };
+      base.x += (gx - base.x) * 0.01;
+      base.y += (gy - base.y) * 0.01;
+      const c = (v: number) => Math.max(-1, Math.min(1, v));
+      st.tilt.x += (c((gx - base.x) / 20) - st.tilt.x) * 0.3;
+      st.tilt.y += (c((gy - base.y) / 20) - st.tilt.y) * 0.3;
+    };
+    window.addEventListener('deviceorientation', onTilt);
+    return () => window.removeEventListener('deviceorientation', onTilt);
+  }, []);
+
+  // ---- input ------------------------------------------------------------------------
+  const go = (dir: 1 | -1) => {
+    if (flip.current) return;
+    const p = posRef.current;
+    if (dir === 1 && p >= last) return;
+    if (dir === -1 && p <= -1) return;
+    const lo = dir === 1 ? p : p - 1;
+    const f = startFlip(lo, dir === 1 ? 0 : Math.PI, 0.25);
+    animateTo(f, dir === 1 ? Math.PI : 0, 900);
+    play(lo === -1 ? 'cover' : 'page', { pitch: 0.9 + Math.random() * 0.2 });
+    haptic('light');
+  };
+
+  const drag0 = useRef<{ id: number; x: number; y: number } | null>(null);
+
+  const onDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('[data-interactive], button, input, textarea')) return;
+    const st = stage.current;
+    if (st && !flip.current && canvasEl.current && st.pick(e.clientX, e.clientY, canvasEl.current.getBoundingClientRect())) {
+      play('pop', { pitch: 1.1 + Math.random() * 0.3, volume: 0.6 });
+      haptic('tick');
+      return;
+    }
+    if (flip.current?.drag) return;
+    drag0.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  };
+
+  const onMove = (e: React.PointerEvent) => {
+    const d0 = drag0.current;
+    if (!d0 || d0.id !== e.pointerId) return;
+    let f = flip.current;
+    const dx = e.clientX - d0.x;
+    if (!f) {
+      if (Math.abs(dx) < 12) return;
+      const p = posRef.current;
+      const dir: 1 | -1 = dx < 0 ? 1 : -1;
+      if ((dir === 1 && p >= last) || (dir === -1 && p <= -1)) return;
+      const lo = dir === 1 ? p : p - 1;
+      // grabbing high on the page lifts the top corner first (and vice versa)
+      const rect = box.current!.getBoundingClientRect();
+      const yn = -((d0.y - (rect.top + rect.height / 2)) / H);
+      const twist = Math.max(-1, Math.min(1, yn * 1.8));
+      f = startFlip(lo, dir === 1 ? 0 : Math.PI, twist);
+      f.drag = { id: e.pointerId, x0: d0.x, edge0: dir === 1 ? W : -W, lastX: e.clientX, lastT: performance.now(), vx: 0 };
+      haptic('tick');
+    }
+    const dr = f.drag;
+    if (!dr || dr.id !== e.pointerId) return;
+    const now = performance.now();
+    const v = (e.clientX - dr.lastX) / Math.max(1, now - dr.lastT);
+    dr.vx = dr.vx * 0.6 + v * 0.4;
+    dr.lastX = e.clientX;
+    dr.lastT = now;
+    const edge = dr.edge0 + (e.clientX - dr.x0) * 1.1;
+    f.anim = null;
+    f.a = angleForEdgeX(edge, W, BEND);
+  };
+
+  const onUp = (e: React.PointerEvent) => {
+    const d0 = drag0.current;
+    if (d0?.id === e.pointerId) drag0.current = null;
+    const f = flip.current;
+    if (!f?.drag || f.drag.id !== e.pointerId) return;
+    const vx = f.drag.vx;
+    f.drag = null;
+    let to = f.a > Math.PI / 2 ? Math.PI : 0;
+    if (vx < -0.45) to = Math.PI;
+    else if (vx > 0.45) to = 0;
+    const startedOpen = f.lo === posRef.current ? 0 : Math.PI;
+    if (to !== startedOpen) {
+      play(f.lo === -1 ? 'cover' : 'page', { pitch: 0.9 + Math.random() * 0.2 });
+      haptic('light');
+    }
+    animateTo(f, to);
+  };
+
+  // ---- view ---------------------------------------------------------------------------
+  const n = journal.pages.length;
+  const edgeL = pos < 0 ? 0 : 3 + Math.round(9 * (pos + 1) / n);
+  const edgeR = pos < 0 ? 0 : 3 + Math.round(9 * (n - pos) / n);
+  const spread: Page | null = pos >= 0 ? journal.pages[pos] : null;
+  const cover = journal.cover;
+
+  return (
+    <div className="reader bk-reader" ref={box} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <div className="bk-stage" ref={stageEl}>
+        <div className="bk-book" style={{ width: 2 * W, height: H, left: `calc(50% - ${W}px)`, top: `calc(50% - ${H / 2}px)` }}>
+          {pos >= 0 && (
+            <div className="bk-board" style={{ background: cover.color }}>
+              <span className="bk-edges l" style={{ width: edgeL }} />
+              <span className="bk-edges r" style={{ width: edgeR }} />
+            </div>
+          )}
+          {spread && (
+            <div className="bk-spread" style={{ visibility: flipping ? 'hidden' : 'visible' }}>
+              <div style={{ transform: `scale(${k})`, transformOrigin: '0 0', width: journal.pageW * 2, height: journal.pageH }}>
+                <PageView page={spread} w={journal.pageW * 2} h={journal.pageH} env={env} clip />
+              </div>
+              {(journal.binding ?? 'stitched') === 'stitched' && <div className="bk-stitch" style={{ height: H }} />}
+            </div>
+          )}
+          {pos < 0 && (
+            <div className="bk-cover" style={{ left: W, width: W, height: H, visibility: flipping ? 'hidden' : 'visible' }}>
+              <CoverView cover={cover} w={journal.pageW} h={journal.pageH} width={W} />
+            </div>
+          )}
+        </div>
+        <canvas key={quality} ref={canvasEl} className="bk-canvas" />
+      </div>
+      {pos <= 0 && (
+        <div className="bk-offscreen" aria-hidden>
+          <div ref={coverEl} style={{ width: W, height: H }}>
+            <CoverView cover={cover} w={journal.pageW} h={journal.pageH} width={W} />
+          </div>
+        </div>
+      )}
+      <button className="reader-nav prev" disabled={pos <= -1} onClick={() => go(-1)} aria-label="Previous page"><Icon name="back" size={28} /></button>
+      <button className="reader-nav next" disabled={pos >= last} onClick={() => go(1)} aria-label="Next page">
+        <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" size={28} /></span>
+      </button>
+      <div className="reader-pos">{pos < 0 ? 'Cover' : `${pos * 2 + 1}–${pos * 2 + 2} / ${n * 2}`}</div>
+    </div>
+  );
+}

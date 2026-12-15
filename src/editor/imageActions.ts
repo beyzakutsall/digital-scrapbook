@@ -1,5 +1,5 @@
 import { useStore } from '../state/store';
-import { imageLayer } from '../model/factory';
+import { dropPoint, imageLayer } from '../model/factory';
 import { importImage, pickFiles } from '../lib/assets';
 import type { AssetMeta } from '../model/types';
 import { bumpAssets } from '../lib/assetOps';
@@ -11,7 +11,8 @@ export function placeAsset(meta: AssetMeta, offset = 0) {
   if (!j) return;
   const w0 = meta.w ?? 600, h0 = meta.h ?? 600;
   const k = Math.min((j.pageW * 0.5) / w0, (j.pageH * 0.5) / h0, 1.5);
-  const l = imageLayer(meta.id, meta.name, Math.round(w0 * k), Math.round(h0 * k), j.pageW / 2 + offset, j.pageH / 2 + offset);
+  const [cx, cy] = dropPoint(j);
+  const l = imageLayer(meta.id, meta.name, Math.round(w0 * k), Math.round(h0 * k), cx + offset, cy + offset);
   s.addLayer(l);
 }
 

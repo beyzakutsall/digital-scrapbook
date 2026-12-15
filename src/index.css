@@ -314,3 +314,44 @@ textarea.text-edit { font-size: 22px; resize: vertical; }
 .update-pill.quiet { background: rgba(47,38,32,.75); padding: 8px 16px; font-weight: 600; }
 .update-pill button { border: 0; border-radius: 999px; background: var(--accent); color: #fff; padding: 8px 14px; font-weight: 700; }
 .update-pill button.x { background: transparent; padding: 6px 10px; font-size: 18px; }
+
+/* ---------- two-page spreads ---------- */
+/* soft valley where the pages dip into the binding: under the content … */
+.gutter-shade { position: absolute; top: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(60,40,20,0) 0%, rgba(60,40,20,.10) 38%, rgba(40,25,10,.28) 50%, rgba(60,40,20,.10) 62%, rgba(60,40,20,0) 100%); }
+/* … and a faint crease over it, so photos crossing the gutter look folded too */
+.gutter-fold { position: absolute; top: 0; pointer-events: none; mix-blend-mode: multiply;
+  background: linear-gradient(90deg, rgba(0,0,0,0), rgba(70,50,30,.18) 50%, rgba(0,0,0,0)); }
+.layout-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.layout-chip { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 14px 10px; border-radius: 14px; border: 2px solid transparent; background: var(--panel-2); }
+.layout-chip.on { border-color: var(--accent); }
+.layout-chip small { color: var(--ink-2); font-size: 12px; }
+.lp-book { display: flex; gap: 2px; height: 46px; margin-bottom: 4px; }
+.lp-book i { width: 32px; background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.lp-book i:first-child { border-radius: 4px 1px 1px 4px; }
+.lp-book i:last-child { border-radius: 1px 4px 4px 1px; }
+.lp-book.single i { border-radius: 2px 4px 4px 2px; }
+
+/* ---------- two-page book ---------- */
+.bk-reader { display: block; }
+.bk-stage { position: absolute; inset: 0; will-change: transform; }
+.bk-book { position: absolute; }
+.bk-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.bk-board { position: absolute; inset: -9px -12px; border-radius: 7px;
+  box-shadow: 0 26px 60px rgba(50,30,10,.32), 0 4px 10px rgba(50,30,10,.2), inset 0 0 0 1px rgba(0,0,0,.18); }
+.bk-board::after { content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(90deg, rgba(0,0,0,.18), rgba(255,255,255,.06) 6%, transparent 20%, transparent 47%, rgba(0,0,0,.35) 50%, transparent 53%, transparent 80%, rgba(255,255,255,.06) 94%, rgba(0,0,0,.18)); }
+/* the stacked page edges on either side */
+.bk-edges { position: absolute; top: 7px; bottom: 7px; z-index: 1;
+  background: repeating-linear-gradient(90deg, #f6efe2 0 1px, #d9ccb4 1px 2px); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.bk-edges.l { left: 12px; transform: translateX(-100%); border-radius: 3px 0 0 3px; }
+.bk-edges.r { right: 12px; transform: translateX(100%); border-radius: 0 3px 3px 0; }
+.bk-spread { position: absolute; inset: 0; overflow: hidden; z-index: 2; box-shadow: 0 0 0 1px rgba(0,0,0,.06); }
+.bk-stitch { position: absolute; top: 0; left: calc(50% - 1.5px); width: 3px; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(196,170,130,.0) 0 10px, #b9935f 10px 26px, rgba(0,0,0,0) 26px 36px);
+  filter: drop-shadow(0 1px 0 rgba(0,0,0,.25)); opacity: .85; }
+.bk-cover { position: absolute; top: 0; border-radius: 4px 10px 10px 4px; overflow: hidden;
+  box-shadow: 0 26px 60px rgba(50,30,10,.32), 0 4px 10px rgba(50,30,10,.2); }
+.bk-offscreen { position: fixed; left: -30000px; top: 0; pointer-events: none; }
+.bk-reader .reader-pos { bottom: 8px; z-index: 5; }
+.bk-reader .reader-nav { z-index: 5; }

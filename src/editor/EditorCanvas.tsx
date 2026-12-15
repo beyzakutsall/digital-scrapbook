@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, type View } from '../state/store';
+import { canvasW } from '../model/factory';
 import type { Layer, Transform } from '../model/types';
 import { clamp, rot } from '../lib/geometry';
 import { sampleColor } from '../lib/eyedrop';
@@ -38,10 +39,11 @@ export function EditorCanvas() {
   const tool = useStore((s) => s.tool);
   const pathEdit = useStore((s) => s.pathEdit);
   const page = journal.pages[pageIndex];
+  const CW = canvasW(journal);
 
   const vpRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [guides, setGuides] = useState<{ v: boolean; h: boolean }>({ v: false, h: false });
+  const [guides, setGuides] = useState<{ v: number | false; h: boolean }>({ v: false, h: false });
 
   const pointers = useRef(new Map<number, Pt & { type: string }>());
   const gesture = useRef<Gesture>({ kind: 'none' });
@@ -73,7 +75,7 @@ export function EditorCanvas() {
     const r = vpRef.current!.getBoundingClientRect();
     const j = useStore.getState().journal!;
     const [dx, dy] = rot(sx - (r.left + r.width / 2 + v.x), sy - (r.top + r.height / 2 + v.y), -v.rotation);
-    return { x: dx / v.zoom + j.pageW / 2, y: dy / v.zoom + j.pageH / 2 };
+    return { x: dx / v.zoom + canvasW(j) / 2, y: dy / v.zoom + j.pageH / 2 };
   }, []);
 
   const flushLive = useCallback(() => {
@@ -233,11 +235,13 @@ export function EditorCanvas() {
         markDirty(g);
         const p = toPage(e.clientX, e.clientY);
         let dx = p.x - g.start.x, dy = p.y - g.start.y;
-        let v = false, h = false;
+        let v: number | false = false, h = false;
         if (g.ids.length === 1) {
           const t0 = g.t0[g.ids[0]];
           const tol = 10 / s.view.zoom;
-          if (Math.abs(t0.x + dx - j.pageW / 2) < tol) { dx = j.pageW / 2 - t0.x; v = true; }
+          // snap to the canvas centre (the gutter on spreads) and each page's centre
+          const xs = canvasW(j) > j.pageW ? [j.pageW / 2, j.pageW, j.pageW * 1.5] : [j.pageW / 2];
+          for (const gx of xs) if (Math.abs(t0.x + dx - gx) < tol) { dx = gx - t0.x; v = gx; break; }
           if (Math.abs(t0.y + dy - j.pageH / 2) < tol) { dy = j.pageH / 2 - t0.y; h = true; }
         }
         if (v !== guides.v || h !== guides.h) setGuides({ v, h });
@@ -274,7 +278,7 @@ export function EditorCanvas() {
         }
         // keep the page point that started under the fingers under the fingers
         const r = vpRef.current!.getBoundingClientRect();
-        const [ox, oy] = rot((g.anchor.x - j.pageW / 2) * zoom, (g.anchor.y - j.pageH / 2) * zoom, rotation);
+        const [ox, oy] = rot((g.anchor.x - canvasW(j) / 2) * zoom, (g.anchor.y - j.pageH / 2) * zoom, rotation);
         s.setView({ zoom, rotation, x: m.x - (r.left + r.width / 2) - ox, y: m.y - (r.top + r.height / 2) - oy });
         return;
       }
@@ -350,7 +354,7 @@ export function EditorCanvas() {
       const zoom = clamp(s.view.zoom * Math.exp(-e.deltaY * 0.01), 0.08, 8);
       const r = vpRef.current!.getBoundingClientRect();
       const j = s.journal!;
-      const [ox, oy] = rot((anchor.x - j.pageW / 2) * zoom, (anchor.y - j.pageH / 2) * zoom, s.view.rotation);
+      const [ox, oy] = rot((anchor.x - canvasW(j) / 2) * zoom, (anchor.y - j.pageH / 2) * zoom, s.view.rotation);
       s.setView({ zoom, x: e.clientX - (r.left + r.width / 2) - ox, y: e.clientY - (r.top + r.height / 2) - oy });
     } else {
       s.setView({ x: s.view.x - e.deltaX, y: s.view.y - e.deltaY });
@@ -369,7 +373,7 @@ export function EditorCanvas() {
     }, false),
   }), []);
 
-  const stage = `translate(${size.w / 2 + view.x}px, ${size.h / 2 + view.y}px) rotate(${view.rotation}deg) scale(${view.zoom}) translate(${-journal.pageW / 2}px, ${-journal.pageH / 2}px)`;
+  const stage = `translate(${size.w / 2 + view.x}px, ${size.h / 2 + view.y}px) rotate(${view.rotation}deg) scale(${view.zoom}) translate(${-CW / 2}px, ${-journal.pageH / 2}px)`;
 
   return (
     <div
@@ -382,13 +386,13 @@ export function EditorCanvas() {
       onWheel={onWheel}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="stage" style={{ transform: stage, width: journal.pageW, height: journal.pageH }}>
-        <PageView page={page} w={journal.pageW} h={journal.pageH} env={env} />
-        {guides.v && <div className="guide guide-v" style={{ left: journal.pageW / 2, height: journal.pageH, width: 2 / view.zoom }} />}
-        {guides.h && <div className="guide guide-h" style={{ top: journal.pageH / 2, width: journal.pageW, height: 2 / view.zoom }} />}
+      <div className="stage" style={{ transform: stage, width: CW, height: journal.pageH }}>
+        <PageView page={page} w={CW} h={journal.pageH} env={env} />
+        {guides.v !== false && <div className="guide guide-v" style={{ left: guides.v, height: journal.pageH, width: 2 / view.zoom }} />}
+        {guides.h && <div className="guide guide-h" style={{ top: journal.pageH / 2, width: CW, height: 2 / view.zoom }} />}
         <SelectionOverlay layers={page.layers.filter((l) => selection.includes(l.id))} zoom={view.zoom} />
         {pathEdit && (
-          <svg className="path-overlay" width={journal.pageW} height={journal.pageH}>
+          <svg className="path-overlay" width={CW} height={journal.pageH}>
             <polyline points={pathEdit.points.map((q) => q.join(',')).join(' ')} fill="none" stroke="#e2508c"
               strokeWidth={5 / view.zoom} strokeDasharray={`${14 / view.zoom} ${10 / view.zoom}`} strokeLinecap="round" />
             {pathEdit.points.map(([x, y], i) => (

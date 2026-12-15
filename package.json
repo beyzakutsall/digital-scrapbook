@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "prebuild": "node scripts/copy-bg-model.mjs",
-    "predev": "node scripts/copy-bg-model.mjs"
+    "predev": "node scripts/copy-bg-model.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",
@@ -33,9 +34,12 @@
     "@imgly/background-removal": "^1.4.5",
     "idb-keyval": "^6.3.0",
     "jszip": "^3.10.2",
+    "modern-screenshot": "^4.7.0",
     "nanoid": "^6.0.2",
+    "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "three": "^0.187.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -45,9 +49,11 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
     "typescript": "~7.0.2",
-    "vite": "^8.4.3"
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
   }
 }

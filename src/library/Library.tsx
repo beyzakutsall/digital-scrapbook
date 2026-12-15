@@ -12,10 +12,11 @@ function NewJournalDialog({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [size, setSize] = useState(0);
   const [custom, setCustom] = useState({ w: 1400, h: 1400 });
+  const [layout, setLayout] = useState<'spread' | 'single'>('spread');
   const isCustom = size === PAGE_SIZES.length;
   const create = () => {
     const { w, h } = isCustom ? custom : PAGE_SIZES[size];
-    void useStore.getState().createJournal(title.trim() || 'My journal', Math.max(300, w), Math.max(300, h));
+    void useStore.getState().createJournal(title.trim() || 'My journal', Math.max(300, w), Math.max(300, h), layout);
     onClose();
   };
   return (
@@ -26,6 +27,17 @@ function NewJournalDialog({ onClose }: { onClose: () => void }) {
           <span className="field-label">Name</span>
           <input autoFocus placeholder="Winter 2026" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
         </label>
+        <div className="layout-pick">
+          <button className={`layout-chip ${layout === 'spread' ? 'on' : ''}`} onClick={() => setLayout('spread')}>
+            <span className="lp-book"><i /><i /></span>
+            <b>Two-page book</b><small>Pages side by side, turn like a real book, pop-ups between pages</small>
+          </button>
+          <button className={`layout-chip ${layout === 'single' ? 'on' : ''}`} onClick={() => setLayout('single')}>
+            <span className="lp-book single"><i /></span>
+            <b>Single pages</b><small>One page at a time</small>
+          </button>
+        </div>
+        <div className="mini-label">Page size {layout === 'spread' ? '(each page)' : ''}</div>
         <div className="size-grid">
           {PAGE_SIZES.map((p, i) => (
             <button key={p.label} className={`size-chip ${size === i ? 'on' : ''}`} onClick={() => setSize(i)}>
@@ -97,9 +109,9 @@ export function Library() {
         </div>
         <span className="spacer" />
         <button className="btn subtle" onClick={async () => {
-          const { createShowcase } = await import('../showcase/showcase');
+          const { createShowcaseBook } = await import('../showcase/showcase');
           setBusy('Building the showcase…');
-          await createShowcase();
+          await createShowcaseBook();
           await s.refreshLibrary();
           setBusy(null);
         }}>✦ Showcase</button>
@@ -128,6 +140,11 @@ export function Library() {
             {menu === j.id && (
               <div className="book-menu">
                 <button onClick={() => { setMenu(null); void s.duplicateJournal(j.id); }}><Icon name="copy" size={18} /> Duplicate</button>
+                {j.layout !== 'spread' && (
+                  <button onClick={() => { setMenu(null); void s.makeSpreadCopy(j.id); s.notify('Made a two-page copy'); }}>
+                    <Icon name="book" size={18} /> Two-page copy
+                  </button>
+                )}
                 <button className="danger" onClick={() => {
                   setMenu(null);
                   if (confirm(`Delete “${j.title}”? This cannot be undone (unless you have a backup).`)) void s.deleteJournal(j.id);

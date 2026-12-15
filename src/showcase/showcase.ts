@@ -2,9 +2,11 @@
 // app can do. Safe to run again (assets use fixed ids; a fresh journal is made).
 
 import { groupLayer, imageLayer, newPage, shapeLayer, textLayer, uid } from '../model/factory';
-import type { AssetMeta, BehaviorSpec, Journal, Layer, ModuleLayer, Page } from '../model/types';
+import type { AssetMeta, BehaviorSpec, Journal, Layer, ModuleLayer, Page, Popup, PopupPiece } from '../model/types';
 import { assetsRepo, journalsRepo } from '../storage/repo';
+import { toSpreadCopy } from '../model/migrate';
 import * as ART from './art';
+import * as FL from './flowers';
 
 const W = 1240, H = 1754;
 
@@ -35,6 +37,17 @@ const SVG_ASSETS: Record<string, [string, string, number, number]> = {
   letter: [ART.LETTER, 'Letter', 540, 520],
   heart: [ART.HEART, 'Heart sticker', 200, 180],
   polaroid: [ART.POLAROID_SKY, 'Golden hour polaroid', 520, 600],
+  rose: [FL.rose('#e0637f', '#ffc6d2', '#962a46'), 'Garden rose', 320, 320],
+  roseCream: [FL.rose('#f1d3ad', '#fff7ea', '#c08a58'), 'Cream rose', 320, 320],
+  peony: [FL.peony('#f29bb4', '#ffe3ec', '#c0507a'), 'Peony', 320, 320],
+  tulip: [FL.tulip('#f0845a', '#ffd4b4', '#b0422a'), 'Tulip', 220, 260],
+  daisy: [FL.daisy('#ffffff', '#d6cfbf', '#f7c843', '#c4850f'), 'Daisy', 260, 260],
+  euca: [FL.eucalyptus(), 'Eucalyptus sprig', 200, 420],
+  lavender: [FL.lavender(), 'Lavender', 120, 440],
+  breath: [FL.babysBreath(), "Baby's breath", 260, 300],
+  pressedPink: [FL.pressed('#e9a0b4', '#a24d6a'), 'Pressed flower', 220, 300],
+  pressedBlue: [FL.pressed('#9fb5e0', '#4e6aa8'), 'Pressed flower (blue)', 220, 300],
+  tag: [FL.TAG, 'Gift tag', 300, 170],
 };
 
 const id = (k: string) => `sc-${k}`;
@@ -277,6 +290,80 @@ function musicBox(): Page {
     text('sound on!', W / 2, 1470, 40, 'Patrick Hand', '#6f6254', 600),
   );
   return p;
+}
+
+// ------------------------------------------------------------- the two-page book
+
+const piece = (k: string, x: number, y: number, w: number, h: number, extra: Partial<PopupPiece> = {}): PopupPiece =>
+  ({ assetId: id(k), x, y, w, h, sway: 0.5, ...extra });
+
+/** The first spread: a folded book-page vase stands up in the gutter and fills with flowers. */
+function bouquetSpread(): Page {
+  const p = newPage({ texture: 'vintage', color: '#f3e8d2', edge: 'deckle' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'linen', color: '#f7e6e6' };
+  const R = W; // x offset of the right-hand page
+  const note = text('every time this book opens,\nthe paper vase unfolds\nand the flowers climb out', 470, 740, 50, 'Caveat', '#5b4636', 760);
+  note.h = 200;
+  const pressed1 = img('pressedPink', 250, 1190, 1.15, -16);
+  const pressed2 = img('pressedBlue', 640, 1290, 0.95, 14);
+  const tag = img('tag', 470, 1560, 1.1, -5);
+  const tagText = text('with love', 500, 1560, 54, 'Homemade Apple', '#7c2d12', 300);
+  tagText.t.rotation = -5;
+  const pol = withB(img('polaroid', R + 760, 720, 0.95, 5), beh('peel'));
+  pol.shadow = { x: 8, y: 14, blur: 26, color: 'rgba(40,25,10,.3)' };
+  const heart = withB(img('heart', R + 1020, 1420, 0.8, 12), beh('burst', { shape: 'heart' }), beh('ambient', { kind: 'pulse', speed: 1, amount: 8 }));
+  const help = text('tap a flower ✿\ntilt the tablet', R + 760, 1250, 56, 'Caveat', '#7a3e5a', 600);
+  help.h = 160;
+  p.layers.push(
+    text('for you', 470, 300, 150, 'Homemade Apple', '#7c2d12', 800),
+    text('open slowly…', 470, 470, 60, 'Caveat', '#a0522d', 700),
+    note,
+    pressed1, tape(250, 1010, -24, '#fdf0c4', 200),
+    pressed2, tape(660, 1140, 18, '#cddafd', 180),
+    tag, tagText,
+    tape(R + 640, 380, -14, '#fad2e1', 240),
+    pol,
+    help,
+    heart,
+    img('daisy', R + 470, 1500, 0.45, -10),
+    text('turn the page to explore →', R + 760, 1650, 40, 'Patrick Hand', '#6f6254', 800),
+  );
+  const vase: Popup = {
+    id: uid(), type: 'vase', y: 1610,
+    params: { silhouette: 'vase', height: 690, radius: 250, strips: 30, color: '#fffaf0' },
+    pieces: [
+      piece('euca', -250, 330, 250, 525, { rot: -26, sway: 0.7 }),
+      piece('euca', 250, 300, 235, 495, { rot: 24, sway: 0.7 }),
+      piece('lavender', -150, 470, 125, 460, { rot: -11, sway: 0.9 }),
+      piece('lavender', 175, 430, 118, 430, { rot: 13, sway: 0.9 }),
+      piece('breath', 10, 520, 300, 345, { sway: 0.8 }),
+      piece('peony', -125, 230, 300, 300, { delay: 0.08 }),
+      piece('rose', 125, 260, 280, 280, { delay: 0.14 }),
+      piece('tulip', -10, 390, 190, 225, { delay: 0.18, rot: -4 }),
+      piece('daisy', 255, 140, 215, 215, { delay: 0.24, rot: 10 }),
+      piece('daisy', -265, 125, 195, 195, { delay: 0.3, rot: -14 }),
+      piece('roseCream', 10, 150, 235, 235, { delay: 0.34 }),
+    ],
+  };
+  p.popups = [vase];
+  return p;
+}
+
+/** The Showcase as a two-page book (the default since the book update). */
+export async function createShowcaseBook(): Promise<Journal> {
+  await ensureAssets();
+  const now = Date.now();
+  const single: Journal = {
+    id: uid(), title: 'Showcase', pageW: W, pageH: H,
+    cover: { material: 'linen', color: '#7c3a4a', title: 'for you ✿', titleFont: 'Homemade Apple', titleColor: '#f7e7c6', strap: false },
+    pages: [welcome(), christmas(), bouquet(), aquarium(), secrets(), studio(), winter(), musicBox()],
+    createdAt: now, updatedAt: now,
+  };
+  const book = toSpreadCopy(single);
+  book.title = 'Showcase book';
+  book.pages.unshift(bouquetSpread());
+  await journalsRepo.save(book);
+  return book;
 }
 
 export async function createShowcase(): Promise<Journal> {

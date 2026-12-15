@@ -16,3 +16,12 @@
 | SVG / audio assets served as blob URLs on device (correct MIME) | ✅ |
 | MORNING_REPORT.md | ✅ |
 | Music box module + showcase page 8; cover photo picker | ✅ |
+
+## Phase 4 — book, pop-ups, pens, text, lights (plan: “Dijital Scrapbook — Faz 4 planı”)
+
+| Milestone | Status |
+|---|---|
+| M0 — over-the-air web updates (Capawesome Live Update, `web-latest` release, rollback), bridge APK with camera / haptics / in-app browser / deep link, settings sheet (sound off by default, haptics, quality, updates), synthesised sound effects | ✅ build 9 |
+| M1 — data model v2 (two-page spreads, binding, pop-ups, window cut-outs, night mode), non-destructive migration, “two-page copy” of old journals, page snapshot rasteriser | ✅ |
+| M2 — two-page book reader: WebGL page curl (drag any corner, flick, arrows), closed cover that slides to centre, page-edge stacks, stitched spine, shadows; live DOM between turns so everything stays interactive | ✅ |
+| M3a — gutter pop-ups: folded book-page vase + bouquet that unfolds with the opening angle (also while the cover opens), sways, reacts to taps and tablet tilt; detailed new flower art (rose, peony, tulip, daisy, eucalyptus, lavender, baby's breath); Showcase book with the bouquet spread | ✅ |

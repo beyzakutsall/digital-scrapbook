@@ -107,10 +107,45 @@ export interface PaperSpec {
   seed: number;
 }
 
+/** A paper engineering piece standing up from the gutter of a spread. */
+export interface PopupPiece {
+  assetId: string;
+  /** Position on the standing card, in page units: x across (0 = gutter), y up from the page. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rot?: number;
+  sway?: number;            // 0..1 how much it sways on its spring
+  delay?: number;           // 0..1 when in the opening it appears
+}
+
+export interface Popup {
+  id: string;
+  type: 'vase' | 'vfold' | 'parallel' | 'tunnel';
+  /** Where along the gutter it stands (page units from the top). */
+  y: number;
+  params: Record<string, unknown>;
+  pieces: PopupPiece[];
+}
+
+export interface WindowCut {
+  id: string;
+  shape: 'circle' | 'heart' | 'arch' | 'rect' | 'star';
+  side: 'left' | 'right';
+  x: number; y: number; w: number; h: number;   // page units within the spread canvas
+}
+
 export interface Page {
   id: string;
   paper: PaperSpec;
+  /** Spread layout: the right-hand page's paper (paper = left page). */
+  paperRight?: PaperSpec;
   layers: Layer[];          // bottom → top
+  popups?: Popup[];
+  windows?: WindowCut[];
+  /** Night mode: 0 = daylight, 1 = dark; lights glow through. */
+  darkness?: number;
 }
 
 export interface CoverSpec {
@@ -123,10 +158,17 @@ export interface CoverSpec {
   strap?: boolean;
 }
 
+export type JournalLayout = 'single' | 'spread';
+export type Binding = 'stitched' | 'rings' | 'spiral';
+
 export interface Journal {
   id: string;
   title: string;
-  pageW: number;
+  schema?: number;          // 2 = current
+  /** single: one page per screen. spread: each entry of `pages` is a two-page spread 2*pageW wide. */
+  layout?: JournalLayout;
+  binding?: Binding;
+  pageW: number;            // width of ONE page
   pageH: number;
   cover: CoverSpec;
   pages: Page[];
@@ -138,6 +180,7 @@ export interface JournalSummary {
   id: string;
   title: string;
   cover: CoverSpec;
+  layout?: JournalLayout;
   pageW: number;
   pageH: number;
   pageCount: number;
