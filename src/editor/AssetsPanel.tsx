@@ -7,6 +7,7 @@ import { DEFAULT_STICKER, FOLDERS, bumpAssets, cutOut, stickerize } from '../lib
 import { extractPalette } from '../lib/imageOps';
 import { uid } from '../model/factory';
 import { placeAsset, pasteFromClipboard } from './imageActions';
+import { importFromLink } from '../lib/linkImport';
 import { Sheet, Slider } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 
@@ -105,6 +106,7 @@ export function AssetsPanel() {
   const [folder, setFolder] = useState<string>('All');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<AssetMeta | null>(null);
+  const [link, setLink] = useState('');
   const s = useStore.getState();
 
   useEffect(() => {
@@ -155,6 +157,24 @@ export function AssetsPanel() {
         <button className="btn" onClick={() => void importInto()}><Icon name="upload" size={18} /> Import images</button>
         <button className="btn subtle" onClick={() => void pasteFromClipboard()}>Paste</button>
       </div>
+      <form className="row gap" onSubmit={async (e) => {
+        e.preventDefault();
+        if (!link.trim()) return;
+        useStore.setState({ busy: 'Fetching image…' });
+        try {
+          const m = await importFromLink(link.trim());
+          setLink('');
+          setFolder('Pinterest');
+          s.notify(`Added “${m.name}”`);
+        } catch (err) {
+          s.notify((err as Error).message);
+        } finally {
+          useStore.setState({ busy: null });
+        }
+      }}>
+        <input placeholder="Paste a Pinterest pin or image link" value={link} onChange={(e) => setLink(e.target.value)} />
+        <button className="btn" type="submit">Add</button>
+      </form>
       {shown.length === 0 ? (
         <p className="muted">Nothing here yet. Import PNG stickers, photos or Canva exports — or share images to the app from Canva or your gallery.</p>
       ) : (

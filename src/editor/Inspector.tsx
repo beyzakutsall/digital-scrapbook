@@ -5,6 +5,7 @@ import { FONTS } from '../model/factory';
 import { newSeed } from '../lib/geometry';
 import { importFont, pickFiles, registerAllCustomFonts } from '../lib/assets';
 import { ColorField } from './ColorField';
+import { InteractionsSection } from './InteractionsSection';
 import { DEFAULT_STICKER, cutOutLayer, stickerizeLayer } from '../lib/assetOps';
 import { Section, Segmented, Select, Sheet, Slider } from '../ui/controls';
 
@@ -123,6 +124,7 @@ export function Inspector() {
           )}
         </Section>
       )}
+      <InteractionsSection layer={l} />
       <Section title="Look">
         <Slider label="Opacity" value={l.opacity} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => live({ opacity: v })} />
         <Select label="Blend" value={l.blend} options={BLENDS.map((b) => ({ value: b, label: b }))} onChange={(v) => up({ blend: v })} />

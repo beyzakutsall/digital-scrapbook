@@ -6,4 +6,5 @@ import './modules/snowglobe';
 
 export { Runtime } from './runtime';
 export { listBehaviors, getBehavior } from './behaviors';
+export type { ParamSpec, BehaviorDefinition } from './behaviors';
 export { listModules, getModule } from './modules';

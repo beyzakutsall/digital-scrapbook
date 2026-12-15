@@ -36,6 +36,7 @@ export function EditorCanvas() {
   const view = useStore((s) => s.view);
   const selection = useStore((s) => s.selection);
   const tool = useStore((s) => s.tool);
+  const pathEdit = useStore((s) => s.pathEdit);
   const page = journal.pages[pageIndex];
 
   const vpRef = useRef<HTMLDivElement>(null);
@@ -142,6 +143,12 @@ export function EditorCanvas() {
     if (pointers.current.size > 2) return;
 
     const p = toPage(e.clientX, e.clientY);
+
+    if (s.pathEdit) {
+      useStore.setState({ pathEdit: { ...s.pathEdit, points: [...s.pathEdit.points, [Math.round(p.x), Math.round(p.y)]] } });
+      gesture.current = { kind: 'none' };
+      return;
+    }
 
     if (s.tool === 'eyedropper') {
       const c = await sampleColor(s.page()!, p.x, p.y);
@@ -380,6 +387,15 @@ export function EditorCanvas() {
         {guides.v && <div className="guide guide-v" style={{ left: journal.pageW / 2, height: journal.pageH, width: 2 / view.zoom }} />}
         {guides.h && <div className="guide guide-h" style={{ top: journal.pageH / 2, width: journal.pageW, height: 2 / view.zoom }} />}
         <SelectionOverlay layers={page.layers.filter((l) => selection.includes(l.id))} zoom={view.zoom} />
+        {pathEdit && (
+          <svg className="path-overlay" width={journal.pageW} height={journal.pageH}>
+            <polyline points={pathEdit.points.map((q) => q.join(',')).join(' ')} fill="none" stroke="#e2508c"
+              strokeWidth={5 / view.zoom} strokeDasharray={`${14 / view.zoom} ${10 / view.zoom}`} strokeLinecap="round" />
+            {pathEdit.points.map(([x, y], i) => (
+              <circle key={i} cx={x} cy={y} r={(i === 0 ? 14 : 10) / view.zoom} fill={i === 0 ? '#3b82c4' : '#e2508c'} stroke="#fff" strokeWidth={3 / view.zoom} />
+            ))}
+          </svg>
+        )}
       </div>
     </div>
   );

@@ -37,7 +37,21 @@ public class MainActivity extends BridgeActivity {
         if (intent == null) return;
         String action = intent.getAction();
         String type = intent.getType();
-        if (type == null || !type.startsWith("image/")) return;
+        if (type == null) return;
+        if (Intent.ACTION_SEND.equals(action) && type.startsWith("text/")) {
+            // Shared links (Pinterest pins, web pages): the web layer fetches the image.
+            String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+            if (text == null || !text.contains("http")) return;
+            File inbox = new File(getFilesDir(), "scrapbook/inbox");
+            inbox.mkdirs();
+            try (OutputStream out = new FileOutputStream(new File(inbox, System.currentTimeMillis() + ".link"))) {
+                out.write(text.getBytes("UTF-8"));
+            } catch (Exception ignored) { }
+            if (getBridge() != null) getBridge().triggerWindowJSEvent("scrapbookInbox");
+            intent.setAction(Intent.ACTION_MAIN);
+            return;
+        }
+        if (!type.startsWith("image/")) return;
         ArrayList<Uri> uris = new ArrayList<>();
         if (Intent.ACTION_SEND.equals(action)) {
             Uri u = intent.getParcelableExtra(Intent.EXTRA_STREAM);

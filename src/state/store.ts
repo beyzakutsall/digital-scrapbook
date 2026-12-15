@@ -38,6 +38,8 @@ interface State {
   saving: boolean;
   /** Called when the eyedropper picks a colour; null = just set activeColor. */
   eyedropTarget: ((c: string) => void) | null;
+  /** Drawing a motion path for a behaviour: points are page coordinates. */
+  pathEdit: { layerId: string; behaviorId: string; points: [number, number][] } | null;
 }
 
 interface Actions {
@@ -143,6 +145,7 @@ export const useStore = create<State & Actions>((set, get) => {
     assetsVersion: 0,
     saving: false,
     eyedropTarget: null,
+    pathEdit: null,
 
     boot() {
       bootPromise ??= (async () => {

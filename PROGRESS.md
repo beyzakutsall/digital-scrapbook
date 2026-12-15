@@ -10,5 +10,5 @@
 | Behaviours: pull-tab, follow-path, appear, spin, flap, 2.5D pop-up, parallax, ambient, burst, peel, scratch-off, sound, shaker | ✅ |
 | Modules: aquarium, lava lamp, snow globe | ✅ |
 | Pre-loaded Showcase journal | ✅ |
-| Editor UI for behaviours / modules / path drawing | in progress |
-| Pinterest link import | in progress |
+| Editor UI for behaviours / modules / path drawing, voice memo recording | ✅ |
+| Pinterest: Share → Scrapbook or paste a pin link (native HTTP, no login) | ✅ |

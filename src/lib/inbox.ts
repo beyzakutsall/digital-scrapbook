@@ -8,6 +8,7 @@ import { useStore } from '../state/store';
 import { importImage } from './assets';
 import { bumpAssets } from './assetOps';
 import { assetsRepo } from '../storage/repo';
+import { importFromLink } from './linkImport';
 
 const MIME: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml',
@@ -24,6 +25,23 @@ export async function collectInbox() {
     const files = await backend.list('inbox');
     let n = 0;
     for (const f of files) {
+      if (f.endsWith('.link')) {
+        // a shared link (e.g. a Pinterest pin): fetch the image behind it
+        const text = await backend.readText(`inbox/${f}`);
+        await backend.remove(`inbox/${f}`);
+        if (text) {
+          useStore.setState({ busy: 'Fetching the shared pin…' });
+          try {
+            await importFromLink(text, /pin\.it|pinterest\./i.test(text) ? 'Pinterest' : 'Shared');
+            n++;
+          } catch (e) {
+            useStore.getState().notify(`Couldn’t import that link: ${(e as Error).message}`);
+          } finally {
+            useStore.setState({ busy: null });
+          }
+        }
+        continue;
+      }
       const blob = await backend.readBlob(`inbox/${f}`, mimeOf(f));
       if (blob) {
         try {

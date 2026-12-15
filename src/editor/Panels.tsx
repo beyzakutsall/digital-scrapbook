@@ -11,6 +11,8 @@ import { PageThumb } from '../render/PageThumb';
 import { usePaperUrl } from '../render/PageView';
 import { CoverView } from '../render/CoverView';
 import { ShapeView } from '../render/ShapeView';
+import { listModules } from '../engine';
+import type { ModuleLayer } from '../model/types';
 
 function PaperSwatch({ p, on, onClick, label }: { p: PaperSpec; on: boolean; onClick: () => void; label: string }) {
   const url = usePaperUrl(p);
@@ -79,6 +81,24 @@ export function AddPanel() {
             <button key={f.family} className="font-chip" style={{ fontFamily: `'${f.family}'` }}
               onClick={() => s.addLayer(textLayer(cx + jitter(), cy + jitter(), 'Dear diary…', f.family))}>
               Hello
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Living modules">
+        <div className="module-grid">
+          {listModules().map((m) => (
+            <button key={m.id} className="module-chip" onClick={() => {
+              const l: ModuleLayer = {
+                id: uid(), name: m.name, kind: 'module', moduleId: m.id, config: structuredClone(m.defaultConfig),
+                w: m.defaultSize[0], h: m.defaultSize[1], t: { x: cx, y: cy, rotation: 0, scale: 1 }, opacity: 1, blend: 'normal',
+              };
+              if (m.id === 'aquarium') l.mask = 'rounded';
+              s.addLayer(l);
+            }}>
+              <span className="module-icon">{m.icon}</span>
+              <strong>{m.name}</strong>
+              <small>{m.description}</small>
             </button>
           ))}
         </div>

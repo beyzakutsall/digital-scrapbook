@@ -19,6 +19,28 @@ const RAIL: { panel: Panel; icon: string; label: string }[] = [
   { panel: 'cover', icon: 'cover', label: 'Cover' },
 ];
 
+function PathEditBar() {
+  const pe = useStore((s) => s.pathEdit);
+  if (!pe) return null;
+  const s = useStore.getState();
+  const done = () => {
+    s.updateLayer(pe.layerId, (l) => {
+      const b = l.behaviors?.find((x) => x.id === pe.behaviorId);
+      if (b) b.params = { ...b.params, points: pe.points };
+    });
+    useStore.setState({ pathEdit: null, panel: 'inspector', selection: [pe.layerId] });
+  };
+  return (
+    <div className="selection-bar path-bar">
+      <span className="path-info">Path: {pe.points.length} point{pe.points.length === 1 ? '' : 's'} — tap along the route</span>
+      <button className="btn subtle" disabled={pe.points.length < 2}
+        onClick={() => useStore.setState({ pathEdit: { ...pe, points: pe.points.slice(0, -1) } })}>Undo point</button>
+      <button className="btn subtle" onClick={() => useStore.setState({ pathEdit: null, panel: 'inspector' })}>Cancel</button>
+      <button className="btn primary" disabled={pe.points.length < 2} onClick={done}>Done</button>
+    </div>
+  );
+}
+
 function SelectionBar() {
   const selection = useStore((s) => s.selection);
   const journal = useStore((s) => s.journal);
@@ -54,6 +76,7 @@ export function Editor() {
   const canRedo = useStore((s) => s.future.length > 0);
   const saving = useStore((s) => s.saving);
   const tool = useStore((s) => s.tool);
+  const pathEditing = useStore((s) => !!s.pathEdit);
   const stylusOnly = useStore((s) => s.settings.stylusOnly);
   const s = useStore.getState();
 
@@ -134,7 +157,8 @@ export function Editor() {
           </nav>
           <div className="canvas-wrap">
             <EditorCanvas />
-            <SelectionBar />
+            {!pathEditing && <SelectionBar />}
+            <PathEditBar />
           </div>
           {panel === 'inspector' && <Inspector />}
           {panel === 'layers' && <LayersPanel />}

@@ -5,7 +5,7 @@ import { assetsRepo } from '../storage/repo';
 import { loadImage } from './assets';
 import { makeSticker, removeBackground, trimTransparent, type StickerOptions } from './imageOps';
 
-export const FOLDERS = ['Stickers', 'Cutouts', 'Washi', 'Frames', 'Backgrounds', 'Photos', 'Canva', 'Shared'];
+export const FOLDERS = ['Stickers', 'Cutouts', 'Washi', 'Frames', 'Backgrounds', 'Photos', 'Canva', 'Pinterest', 'Shared'];
 
 export const bumpAssets = () => useStore.setState((s) => ({ assetsVersion: s.assetsVersion + 1 }));
 
