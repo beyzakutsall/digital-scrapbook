@@ -2,6 +2,7 @@
 // in the APK so it works offline) and die-cut sticker generation.
 
 import { loadImage } from './assets';
+import { bgModelBase } from './bgModel';
 
 let busy: Promise<unknown> = Promise.resolve();
 
@@ -10,8 +11,9 @@ export async function removeBackground(input: Blob, onProgress?: (pct: number) =
   // Serialise calls: the model is big, two at once would double the memory.
   const run = busy.then(async () => {
     const { removeBackground: rb } = await import('@imgly/background-removal');
+    const publicPath = await bgModelBase((p) => onProgress?.(p));
     return rb(input, {
-      publicPath: new URL('bg/', window.location.href).href,
+      publicPath,
       model: 'small',
       output: { format: 'image/png', quality: 1 },
       progress: (key, cur, total) => {

@@ -303,3 +303,14 @@ textarea.text-edit { font-size: 22px; resize: vertical; }
 .module-icon { grid-row: span 2; font-size: 28px; display: grid; place-items: center; }
 .module-chip small { color: var(--ink-2); }
 .anim { will-change: transform; }
+
+/* ---------- settings & updates ---------- */
+.settings-panel { width: min(460px, 94vw); max-height: 88vh; display: flex; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); }
+.settings-panel .sheet { width: 100%; max-width: none; border: 0; animation: none; }
+.warn { color: var(--danger); font-weight: 600; }
+.update-ready { display: flex; align-items: center; gap: 12px; justify-content: space-between; background: #e7f1e5; padding: 10px 12px; border-radius: 12px; }
+.update-pill { position: fixed; right: 16px; bottom: 16px; z-index: 120; display: flex; align-items: center; gap: 8px; background: var(--ink); color: #fff;
+  padding: 8px 8px 8px 16px; border-radius: 999px; box-shadow: var(--shadow); font-weight: 700; animation: pop .25s ease-out; }
+.update-pill.quiet { background: rgba(47,38,32,.75); padding: 8px 16px; font-weight: 600; }
+.update-pill button { border: 0; border-radius: 999px; background: var(--accent); color: #fff; padding: 8px 14px; font-weight: 700; }
+.update-pill button.x { background: transparent; padding: 6px 10px; font-size: 18px; }

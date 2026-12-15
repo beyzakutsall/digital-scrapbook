@@ -15,6 +15,9 @@ export interface Backend {
   urlFor(path: string, mime: string): Promise<string | null>;
   remove(path: string): Promise<void>;
   list(dir: string): Promise<string[]>;
+  /** A URL the web view's local server serves straight from disk (native only). */
+  fileUrl?(path: string): Promise<string | null>;
+  exists(path: string): Promise<boolean>;
 }
 
 const ROOT = 'scrapbook';
@@ -96,6 +99,24 @@ class NativeBackend implements Backend {
     }
   }
 
+  async exists(path: string) {
+    try {
+      await Filesystem.stat({ path: this.p(path), directory: Directory.Data });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async fileUrl(path: string) {
+    try {
+      const { uri } = await Filesystem.getUri({ path: this.p(path), directory: Directory.Data });
+      return Capacitor.convertFileSrc(uri);
+    } catch {
+      return null;
+    }
+  }
+
   async remove(path: string) {
     try {
       await Filesystem.deleteFile({ path: this.p(path), directory: Directory.Data });
@@ -145,6 +166,10 @@ class WebBackend implements Backend {
     const url = URL.createObjectURL(b.type ? b : new Blob([b], { type: mime }));
     this.urls.set(path, url);
     return url;
+  }
+
+  async exists(path: string) {
+    return (await get(path, this.store)) !== undefined;
   }
 
   async remove(path: string) {

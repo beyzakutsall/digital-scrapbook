@@ -41,6 +41,11 @@ jobs:
 
       - name: Type-check and build web app
         run: npm run build
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+
+      - name: Unit tests
+        run: npm test --if-present
 
       - name: Sync web build into Android project
         run: npx cap sync android
@@ -77,5 +82,46 @@ jobs:
           gh release edit latest --title "Latest build (#${{ github.run_number }})" \
             --notes "Built from ${{ github.sha }}. On the tablet: tap scrapbook.apk, then Install."
           gh release upload latest out/scrapbook.apk --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # ---- Over-the-air web update -------------------------------------------------
+      # web-<build>.zip is the whole web app except the background-removal model (bg/),
+      # which ships inside the APK and is copied to app storage once. manifest.json is
+      # uploaded last, so the app never sees a manifest whose zip isn't there yet.
+      - name: Package web bundle for OTA
+        run: |
+          B=${{ github.run_number }}
+          NATIVE=$(grep -oP 'def NATIVE_LEVEL = "\K[0-9]+' android/app/build.gradle)
+          (cd dist && zip -qr "../out/web-$B.zip" . -x 'bg/*')
+          SHA=$(sha256sum "out/web-$B.zip" | cut -d' ' -f1)
+          MSG=$(git log -1 --pretty=%s | head -c 200 | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip()))')
+          cat > out/manifest.json <<JSON
+          {"build": $B, "version": "$NATIVE.$B", "bundle": "web-$B.zip", "sha256": "$SHA",
+           "minNative": $NATIVE, "notes": $MSG, "builtAt": "$(date -u +%FT%TZ)"}
+          JSON
+          cat out/manifest.json
+          ls -la out
+
+      - name: Publish OTA bundle to the "web-latest" release
+        run: |
+          B=${{ github.run_number }}
+          gh release view web-latest >/dev/null 2>&1 || \
+            gh release create web-latest --title "Web updates" --notes "Over-the-air web bundles for the app." --prerelease
+          gh release upload web-latest "out/web-$B.zip" --clobber
+          gh release upload web-latest out/manifest.json --clobber
+          # keep the five newest bundles
+          gh release view web-latest --json assets -q '.assets[].name' | grep -E '^web-[0-9]+\.zip$' \
+            | sort -t- -k2 -n | head -n -5 | while read -r a; do gh release delete-asset web-latest "$a" -y; done
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # The background-removal model, published once, for devices that need to re-fetch it.
+      - name: Publish background-removal model (once)
+        run: |
+          if ! gh release view bg-model >/dev/null 2>&1; then
+            gh release create bg-model --title "Background-removal model" --notes "ISNet small + ONNX runtime, used offline by the app." --prerelease
+            gh release upload bg-model dist/bg/*
+          fi
         env:
           GH_TOKEN: ${{ github.token }}

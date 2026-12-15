@@ -5,6 +5,7 @@ import { CoverView } from '../render/CoverView';
 import { exportBackup, importBackup } from '../storage/backup';
 import { pickFiles } from '../lib/assets';
 import { palettesRepo } from '../storage/repo';
+import { SettingsSheet } from './SettingsSheet';
 import { Icon } from '../ui/Icon';
 
 function NewJournalDialog({ onClose }: { onClose: () => void }) {
@@ -59,6 +60,7 @@ export function Library() {
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const s = useStore.getState();
 
   const doExport = async () => {
@@ -103,6 +105,7 @@ export function Library() {
         }}>✦ Showcase</button>
         <button className="btn subtle" onClick={doImport}><Icon name="upload" size={18} /> Restore backup</button>
         <button className="btn subtle" onClick={doExport}><Icon name="download" size={18} /> Back up (.zip)</button>
+        <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Settings"><Icon name="gear" /></button>
       </header>
 
       <div className="shelf">
@@ -134,6 +137,7 @@ export function Library() {
           </div>
         ))}
       </div>
+      {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
       {creating && <NewJournalDialog onClose={() => setCreating(false)} />}
       {busy && <div className="busy">{busy}</div>}
     </div>

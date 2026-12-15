@@ -6,6 +6,9 @@ import { Editor } from './editor/Editor';
 import { JournalOverview } from './overview/JournalOverview';
 import { registerAllCustomFonts } from './lib/assets';
 import { collectInbox, syncCanvaPack } from './lib/inbox';
+import { checkForUpdate, markReady } from './update/ota';
+import { UpdateBanner } from './update/UpdateBanner';
+import { prefetchBgModel } from './lib/bgModel';
 
 export default function App() {
   const screen = useStore((s) => s.screen);
@@ -14,10 +17,17 @@ export default function App() {
 
   useEffect(() => {
     void useStore.getState().boot().then(async () => {
+      // The UI is up: confirm this web bundle works so it isn't rolled back.
+      await markReady();
+      if (useStore.getState().settings.autoUpdate) void checkForUpdate();
+      prefetchBgModel();
       await syncCanvaPack();
       await collectInbox();
     });
-    const onInbox = () => void collectInbox();
+    const onInbox = () => {
+      void collectInbox();
+      if (useStore.getState().settings.autoUpdate) void checkForUpdate();
+    };
     window.addEventListener('scrapbookInbox', onInbox);
     const resume = CapApp.addListener('resume', onInbox);
     void registerAllCustomFonts();
@@ -46,6 +56,7 @@ export default function App() {
   return (
     <>
       {screen === 'library' ? <Library /> : screen === 'overview' ? <JournalOverview /> : <Editor />}
+      <UpdateBanner />
       {toast && <div className="toast">{toast}</div>}
       {busy && <div className="busy"><div className="busy-card"><span className="spinner" />{busy}</div></div>}
     </>

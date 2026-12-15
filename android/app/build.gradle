@@ -7,6 +7,8 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def NATIVE_LEVEL = "2"
+
 android {
     namespace = "com.beyza.scrapbook"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -15,7 +17,9 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // CI passes the run number so every APK installs as an upgrade over the last one.
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
-        versionName "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // versionName = <native level>.<build>. The native level goes up only when native
+        // plugins or permissions change; web updates check it before applying (see src/update/ota.ts).
+        versionName NATIVE_LEVEL + "." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

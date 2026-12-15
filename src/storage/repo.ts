@@ -100,9 +100,19 @@ export interface Settings {
   folders: string[];        // custom asset-inventory folders
   importedPack: string[];   // Canva pack items already imported
   showcaseMade: boolean;
+  sound: boolean;           // off by default; Settings → Sound
+  soundVolume: number;      // 0..1
+  haptics: boolean;
+  quality: 'high' | 'balanced' | 'battery';
+  autoUpdate: boolean;      // download web updates automatically
+  showcaseVersion: number;  // last showcase journal generation installed
+  canvaProxy: string;       // base URL of the Canva sign-in helper (optional)
 }
 
-export const DEFAULT_SETTINGS: Settings = { stylusOnly: false, recentColors: [], folders: [], importedPack: [], showcaseMade: false };
+export const DEFAULT_SETTINGS: Settings = {
+  stylusOnly: false, recentColors: [], folders: [], importedPack: [], showcaseMade: false,
+  sound: false, soundVolume: 0.7, haptics: true, quality: 'high', autoUpdate: true, showcaseVersion: 1, canvaProxy: '',
+};
 
 export const settingsRepo = {
   load: async () => ({ ...DEFAULT_SETTINGS, ...(await readJson<Partial<Settings>>('settings.json', {})) }),
