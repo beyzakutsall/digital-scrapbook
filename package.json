@@ -1,0 +1,44 @@
+{
+  "name": "digital-scrapbook",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@fontsource/amatic-sc": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/dm-serif-display": "^5.3.1",
+    "@fontsource/homemade-apple": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@fontsource/shadows-into-light": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
+    "idb-keyval": "^6.3.0",
+    "jszip": "^3.10.2",
+    "nanoid": "^6.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}

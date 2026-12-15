@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Scrapbook</string>
+    <string name="title_activity_main">Scrapbook</string>
+    <string name="package_name">com.beyza.scrapbook</string>
+    <string name="custom_url_scheme">com.beyza.scrapbook</string>
+</resources>

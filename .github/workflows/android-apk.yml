@@ -1,0 +1,76 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Type-check and build web app
+        run: npm run build
+
+      - name: Sync web build into Android project
+        run: npx cap sync android
+
+      - name: Build signed APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/scrapbook-${{ github.run_number }}.apk"
+
+      - name: Upload as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrapbook-apk-${{ github.run_number }}
+          path: out/*.apk
+
+      # A rolling "latest" release gives one stable download link for the tablet:
+      # https://github.com/<owner>/digital-scrapbook/releases/latest/download/scrapbook.apk
+      - name: Move the "latest" tag to this commit
+        run: |
+          git tag -f latest
+          git push -f origin latest
+
+      - name: Publish to the "latest" release
+        run: |
+          cp "out/scrapbook-${{ github.run_number }}.apk" out/scrapbook.apk
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest --title "Latest build" --notes "Rolling build." --latest
+          gh release edit latest --title "Latest build (#${{ github.run_number }})" \
+            --notes "Built from ${{ github.sha }}. On the tablet: tap scrapbook.apk, then Install."
+          gh release upload latest out/scrapbook.apk --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
