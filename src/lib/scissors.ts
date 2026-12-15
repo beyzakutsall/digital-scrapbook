@@ -1,24 +1,106 @@
-// Scissors and tearing for photos/stickers on the page. Cuts follow the path drawn on
-// the page (with straight, pinking, wavy or deckle blades); tearing splits a picture in
-// two along a ragged line with a white paper core showing on the torn edge.
+// Scissors, craft knife and tearing for anything on the page: photos, paper, stickers,
+// writing, drawings. Nothing is baked: each cut is an outline stored on the layer, so it
+// can be reshaped later and one undo takes it back. Photos can be flattened on request.
 
 import { useStore } from '../state/store';
-import { uid } from '../model/factory';
-import type { ImageLayer } from '../model/types';
+import { cloneLayer, uid } from '../model/factory';
+import type { Blade, CutPath, ImageLayer, Layer, LayerHole } from '../model/types';
 import { assetsRepo } from '../storage/repo';
 import { loadImage } from './assets';
 import { replaceLayerAsset, saveDerived } from './assetOps';
-import { rng } from '../ink/draw';
 import { play } from '../fx/sound';
 import { haptic } from '../fx/haptics';
+import { bladeEdge, bounds, loopToCut, pairs, tearCoreD, tearSplit, type V } from './cutpath';
+import { tr } from '../i18n/tr';
 
-export type Blade = 'straight' | 'pinking' | 'wavy' | 'deckle';
-type V = [number, number];
+export type { Blade };
+
+const addKeep = (l: Layer, c: CutPath): Layer['cut'] => ({ keep: [...(l.cut?.keep ?? []), c], tears: l.cut?.tears });
+
+/** Scissors: keep what is inside the loop. */
+export function scissorCut(l: Layer, pagePath: V[], blade: Blade) {
+  if (pagePath.length < 6) return;
+  const st = useStore.getState();
+  const c = loopToCut(l, pagePath, blade, Math.floor(Math.random() * 1e9));
+  if (pairs(c.pts).length < 3) return;
+  st.updateLayer(l.id, { cut: addKeep(l, c) } as Partial<Layer>);
+  play('snip', { pitch: 0.9 });
+  haptic('success');
+  st.notify(tr.cut.done);
+}
+
+/** Craft knife: the loop comes out as a new piece and leaves a window behind. */
+export function knifeCut(l: Layer, pagePath: V[]) {
+  if (pagePath.length < 6) return;
+  const st = useStore.getState();
+  const c = loopToCut(l, pagePath, 'straight', Math.floor(Math.random() * 1e9));
+  const pts = pairs(c.pts);
+  if (pts.length < 3) return;
+  const b = bounds(pts);
+  const hole: LayerHole = { id: uid(), shape: 'free', x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, pts: c.pts };
+  const piece = cloneLayer(l);
+  piece.name = `${l.name} ${tr.cut.pieceSuffix}`;
+  piece.cut = addKeep(l, c);
+  piece.lift = Math.max(l.lift ?? 0, 6);
+  piece.attachTo = undefined;
+  // nudge the piece out of its window so you can see both
+  piece.t = { ...piece.t, x: piece.t.x + 24, y: piece.t.y - 18, rotation: piece.t.rotation + 4 };
+  st.mutate((j) => {
+    const layers = j.pages[st.pageIndex].layers;
+    const i = layers.findIndex((x) => x.id === l.id);
+    if (i < 0) return;
+    layers[i] = { ...layers[i], holes: [...(layers[i].holes ?? []), hole] } as Layer;
+    layers.splice(i + 1, 0, piece);
+  });
+  st.select([piece.id]);
+  play('snip', { pitch: 1.15 });
+  haptic('success');
+  st.notify(tr.cut.knifeDone);
+}
+
+/** Tear in two along the line drawn across it: two pieces with a white paper core on the torn edge. */
+export function tearAny(l: Layer, a: V, b: V) {
+  const st = useStore.getState();
+  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 10) return;
+  const seed = Math.floor(Math.random() * 1e9);
+  const { one, two, line, normal } = tearSplit(l, a, b, seed);
+  const copy = cloneLayer(l);
+  copy.name = `${l.name} ${tr.cut.tornSuffix}`;
+  copy.attachTo = undefined;
+  const tears = l.cut?.tears ?? [];
+  const keep = l.cut?.keep ?? [];
+  // the side that tore towards you shows a broad core; the other only a sliver
+  const first: Layer['cut'] = { keep: [...keep, { pts: one, blade: 'straight', seed }], tears: [...tears, { pts: line, seed, core: 1 }] };
+  const second: Layer['cut'] = { keep: [...keep, { pts: two, blade: 'straight', seed: seed + 1 }], tears: [...tears, { pts: line, seed: seed + 1, core: 0.4 }] };
+  // pull the halves a little apart, along the tear's normal in page space
+  const k = l.t.flipX ? -1 : 1;
+  const [nx, ny] = [normal[0] * k, normal[1]];
+  const ang = (l.t.rotation * Math.PI) / 180;
+  const pnx = nx * Math.cos(ang) - ny * Math.sin(ang), pny = nx * Math.sin(ang) + ny * Math.cos(ang);
+  const gap = 22;
+  st.mutate((j) => {
+    const layers = j.pages[st.pageIndex].layers;
+    const i = layers.findIndex((x) => x.id === l.id);
+    if (i < 0) return;
+    const cur = layers[i];
+    layers[i] = { ...cur, cut: first, t: { ...cur.t, x: cur.t.x + pnx * gap, y: cur.t.y + pny * gap, rotation: cur.t.rotation + 2.5 } } as Layer;
+    layers.splice(i + 1, 0, { ...copy, cut: second, t: { ...cur.t, x: cur.t.x - pnx * gap, y: cur.t.y - pny * gap, rotation: cur.t.rotation - 2.5 } } as Layer);
+  });
+  play('tear');
+  haptic('medium');
+  st.notify(tr.cut.tearDone);
+}
+
+/** Removes the last cut (or every cut) from a layer: the original comes back whole. */
+export function uncut(l: Layer, all = false) {
+  const keep = all ? [] : (l.cut?.keep ?? []).slice(0, -1);
+  useStore.getState().updateLayer(l.id, { cut: keep.length || (!all && l.cut?.tears?.length) ? { keep, tears: all ? undefined : l.cut?.tears } : undefined } as Partial<Layer>);
+}
 
 async function source(l: ImageLayer) {
   const meta = await assetsRepo.get(l.assetId);
   const blob = await assetsRepo.blob(l.assetId, meta?.mime ?? 'image/png');
-  if (!meta || !blob) throw new Error('image missing');
+  if (!meta || !blob) throw new Error(tr.cut.missingImage);
   const url = URL.createObjectURL(blob);
   try {
     const img = await loadImage(url);
@@ -28,172 +110,56 @@ async function source(l: ImageLayer) {
   }
 }
 
-/** Page point → pixel of the layer's image. */
-function toImage(l: ImageLayer, W: number, H: number, [px, py]: V): V {
-  const a = (-l.t.rotation * Math.PI) / 180;
-  const dx = px - l.t.x, dy = py - l.t.y;
-  let x = (dx * Math.cos(a) - dy * Math.sin(a)) / l.t.scale;
-  const y = (dx * Math.sin(a) + dy * Math.cos(a)) / l.t.scale;
-  if (l.t.flipX) x = -x;
-  return [((x + l.w / 2) / l.w) * W, ((y + l.h / 2) / l.h) * H];
-}
-
-/** Evenly spaced points along a polyline. */
-function resample(pts: V[], step: number, closed: boolean): V[] {
-  const src = closed ? [...pts, pts[0]] : pts;
-  const out: V[] = [src[0]];
-  let carry = 0;
-  for (let i = 1; i < src.length; i++) {
-    const [ax, ay] = src[i - 1], [bx, by] = src[i];
-    const L = Math.hypot(bx - ax, by - ay);
-    let d = step - carry;
-    while (d <= L) {
-      out.push([ax + ((bx - ax) * d) / L, ay + ((by - ay) * d) / L]);
-      d += step;
-    }
-    carry = L - (d - step);
-  }
-  return out;
-}
-
-/** The blade's edge: offsets along the normal of a closed path. */
-function bladeEdge(poly: V[], blade: Blade, size: number, seed: number): V[] {
-  if (blade === 'straight') return poly;
-  const step = blade === 'pinking' ? size * 0.9 : blade === 'wavy' ? size * 0.6 : size * 0.5;
-  const pts = resample(poly, step, true);
-  const r = rng(seed);
-  return pts.map(([x, y], i) => {
-    const [px, py] = pts[(i - 1 + pts.length) % pts.length], [nx, ny] = pts[(i + 1) % pts.length];
-    let tx = nx - px, ty = ny - py;
-    const L = Math.hypot(tx, ty) || 1;
-    tx /= L; ty /= L;
-    const off = blade === 'pinking' ? (i % 2 ? size * 0.55 : -size * 0.55)
-      : blade === 'wavy' ? Math.sin(i * 0.9) * size * 0.6
-        : (r() - 0.5) * size * 0.7;
-    return [x - ty * off, y + tx * off];
-  });
-}
-
-function bounds(poly: V[], W: number, H: number) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const [x, y] of poly) {
-    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
-  }
-  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
-  x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1));
-  return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
-}
-
-function clipTo(img: HTMLImageElement, poly: V[], b: { x: number; y: number; w: number; h: number }, after?: (g: CanvasRenderingContext2D) => void) {
+/** Bakes a photo's cuts, windows and torn edges into a new picture (saved in Cutouts). */
+export async function flattenCut(l: ImageLayer) {
+  if (!l.cut && !l.holes?.length) return;
+  const st = useStore.getState();
+  const { meta, img, W, H } = await source(l);
   const c = document.createElement('canvas');
-  c.width = b.w;
-  c.height = b.h;
+  c.width = W;
+  c.height = H;
   const g = c.getContext('2d')!;
-  g.translate(-b.x, -b.y);
-  g.beginPath();
-  poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.closePath();
   g.save();
-  g.clip();
-  g.drawImage(img, 0, 0);
-  after?.(g);
-  g.restore();
-  return new Promise<Blob>((res) => c.toBlob((bl) => res(bl!), 'image/png'));
-}
-
-/** Cut out the part of the picture inside the drawn loop. */
-export async function cutLayer(l: ImageLayer, pagePath: V[], blade: Blade) {
-  if (pagePath.length < 6) return;
-  const st = useStore.getState();
-  st.checkpoint();
-  const { meta, img, W, H } = await source(l);
-  const pxPerUnit = W / l.w / l.t.scale;
-  const poly = bladeEdge(pagePath.map((p) => toImage(l, W, H, p)), blade, 14 * pxPerUnit, l.id.length * 97);
-  const b = bounds(poly, W, H);
-  if (b.w < 4 || b.h < 4) return;
-  const blob = await clipTo(img, poly, b);
-  const saved = await saveDerived(meta, blob, '(cut)', 'Cutouts');
-  replaceLayerAsset(l, saved, { ...b, srcW: W, srcH: H });
-  play('snip', { pitch: 0.9 });
-  haptic('success');
-  st.notify('Snip! ✂︎ The piece is saved in Cutouts too');
-}
-
-/** A ragged line between two points, across the whole picture. */
-function tearLine(a: V, b: V, W: number, H: number, seed: number): V[] {
-  const dx = b[0] - a[0], dy = b[1] - a[1];
-  const L = Math.hypot(dx, dy) || 1;
-  const ux = dx / L, uy = dy / L;
-  const ext = Math.hypot(W, H);
-  const start: V = [a[0] - ux * ext, a[1] - uy * ext];
-  const n = 90;
-  const r = rng(seed);
-  const amp = ext * 0.012;
-  let wander = 0;
-  const out: V[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) * (L + 2 * ext);
-    wander = wander * 0.7 + (r() - 0.5) * amp;
-    const jag = (r() - 0.5) * amp * 0.6;
-    out.push([start[0] + ux * t - uy * (wander + jag), start[1] + uy * t + ux * (wander + jag)]);
-  }
-  return out;
-}
-
-/** Tear the picture in two along the line drawn across it. */
-export async function tearLayer(l: ImageLayer, a: V, b: V) {
-  const st = useStore.getState();
-  const { meta, img, W, H } = await source(l);
-  const A = toImage(l, W, H, a), B = toImage(l, W, H, b);
-  if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 10) return;
-  st.checkpoint();
-  const line = tearLine(A, B, W, H, Date.now() & 0xffff);
-  const ux = B[0] - A[0], uy = B[1] - A[1];
-  const L = Math.hypot(ux, uy);
-  const nx = -uy / L, ny = ux / L;              // normal: side 1
-  const far = Math.hypot(W, H) * 3;
-  const side = (s: number): V[] => [...line, [line[line.length - 1][0] + nx * far * s, line[line.length - 1][1] + ny * far * s], [line[0][0] + nx * far * s, line[0][1] + ny * far * s]];
-  const core = (g: CanvasRenderingContext2D) => {
-    // the white paper core shows along a torn edge, with fibres
-    const wpx = Math.max(3, Math.hypot(W, H) * 0.006);
-    g.strokeStyle = 'rgba(255,253,246,0.96)';
-    g.lineWidth = wpx * 2;
-    g.lineJoin = 'round';
+  const toPx = (pts: number[]): V[] => pairs(pts).map(([x, y]) => [x * W, y * H]);
+  const px = W / l.w;
+  for (const k of l.cut?.keep ?? []) {
+    const poly = bladeEdge(toPx(k.pts), k.blade, 14 * px, k.seed);
     g.beginPath();
-    line.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-    g.stroke();
+    poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.clip();
+  }
+  g.drawImage(img, 0, 0);
+  for (const t of l.cut?.tears ?? []) {
+    const core = tearCoreD(t.pts, W, H, t.seed, t.core ?? 1);
+    g.fillStyle = l.material?.back ?? 'rgba(255,253,246,0.96)';
+    g.fill(new Path2D(core.band));
     g.strokeStyle = 'rgba(255,255,255,0.7)';
-    g.lineWidth = Math.max(1, wpx * 0.25);
-    const r = rng(7);
-    for (let i = 0; i < line.length; i += 1) {
-      const [x, y] = line[i];
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + (r() - 0.5) * wpx * 3, y + (r() - 0.5) * wpx * 3);
-      g.stroke();
-    }
-  };
-  const p1 = side(1), p2 = side(-1);
-  const b1 = bounds(p1, W, H), b2 = bounds(p2, W, H);
-  const [blob1, blob2] = await Promise.all([clipTo(img, p1, b1, core), clipTo(img, p2, b2)]);
-  const [m1, m2] = await Promise.all([saveDerived(meta, blob1, '(torn)', 'Cutouts'), saveDerived(meta, blob2, '(torn)', 'Cutouts')]);
-  // the second piece starts as a copy of the layer, then both are cropped into place
-  const copy: ImageLayer = { ...structuredClone(l), id: uid(), name: `${l.name} (torn)` };
-  st.mutate((j) => {
-    const pg = j.pages[st.pageIndex];
-    const i = pg.layers.findIndex((x) => x.id === l.id);
-    pg.layers.splice(i + 1, 0, copy);
-  }, false);
-  replaceLayerAsset(l, m1, { ...b1, srcW: W, srcH: H });
-  replaceLayerAsset(copy, m2, { ...b2, srcW: W, srcH: H });
-  // pull the halves a little apart
-  const a0 = (l.t.rotation * Math.PI) / 180;
-  const pnx = (nx * Math.cos(a0) - ny * Math.sin(a0)) * (l.t.flipX ? -1 : 1), pny = nx * Math.sin(a0) + ny * Math.cos(a0);
-  const gap = 26;
-  const L1 = useStore.getState().findLayer(l.id)!, L2 = useStore.getState().findLayer(copy.id)!;
-  st.updateLayer(l.id, { t: { ...L1.t, x: L1.t.x + pnx * gap, y: L1.t.y + pny * gap, rotation: L1.t.rotation + 3 } }, false);
-  st.updateLayer(copy.id, { t: { ...L2.t, x: L2.t.x - pnx * gap, y: L2.t.y - pny * gap, rotation: L2.t.rotation - 3 } }, false);
-  play('tear');
-  haptic('medium');
-  st.notify('Torn in two — both pieces are saved in Cutouts');
+    g.lineWidth = Math.max(1, W * 0.0015);
+    g.stroke(new Path2D(core.fibres));
+  }
+  g.restore();
+  g.globalCompositeOperation = 'destination-out';
+  for (const h of l.holes ?? []) {
+    const pts = h.pts?.length ? toPx(h.pts) : ([[h.x, h.y], [h.x + h.w, h.y], [h.x + h.w, h.y + h.h], [h.x, h.y + h.h]] as V[]).map(([x, y]): V => [x * W, y * H]);
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fill();
+  }
+  // crop to what is left
+  const all = (l.cut?.keep ?? []).flatMap((k) => toPx(k.pts));
+  const bb = all.length ? bounds(all) : { x0: 0, y0: 0, x1: W, y1: H };
+  const x = Math.max(0, Math.floor(bb.x0)), y = Math.max(0, Math.floor(bb.y0));
+  const w = Math.max(1, Math.min(W, Math.ceil(bb.x1)) - x), h = Math.max(1, Math.min(H, Math.ceil(bb.y1)) - y);
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  out.getContext('2d')!.drawImage(c, -x, -y);
+  const blob = await new Promise<Blob>((res) => out.toBlob((bl) => res(bl!), 'image/png'));
+  const saved = await saveDerived(meta, blob, tr.cut.cutSuffix, 'Cutouts');
+  st.checkpoint();
+  st.updateLayer(l.id, { cut: undefined, holes: undefined } as Partial<ImageLayer>, false);
+  replaceLayerAsset({ ...l, cut: undefined, holes: undefined }, saved, { x, y, w, h, srcW: W, srcH: H });
+  st.notify(tr.cut.flattened);
 }

@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Runtime } from '../engine';
 import type { Page, PaperSpec } from '../model/types';
 import { paperTileUrl } from '../lib/paper';
 import { tornRectPath } from '../lib/geometry';
-import { LayerView, type RenderEnv } from './LayerView';
+import { FastenerBack, LayerView, type RenderEnv } from './LayerView';
+import type { Layer } from '../model/types';
 import { holeEdges, holeMask, type Hole } from '../lib/windows';
 
 export function usePaperUrl(p: PaperSpec) {
@@ -62,8 +63,22 @@ interface Props {
   holes?: Hole[];
 }
 
+/** Clips that grip a paper on this page: holder id → its clips, plus the set of clip ids. */
+function grips(layers: Layer[]) {
+  const ids = new Set(layers.map((l) => l.id));
+  const backs = new Map<string, Layer[]>();
+  const held = new Set<string>();
+  for (const l of layers) {
+    if (l.kind !== 'image' || !l.fastener || !l.attachTo || !ids.has(l.attachTo)) continue;
+    backs.set(l.attachTo, [...(backs.get(l.attachTo) ?? []), l]);
+    held.add(l.id);
+  }
+  return { backs, held };
+}
+
 export function PageView({ page, w, h, env, clip, holes }: Props) {
   const root = useRef<HTMLDivElement>(null);
+  const { backs, held } = useMemo(() => grips(page.layers), [page.layers]);
   const overlay = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!env.playing || !root.current) return;
@@ -95,7 +110,12 @@ export function PageView({ page, w, h, env, clip, holes }: Props) {
         <PaperView paper={page.paper} w={w} h={h} />
       )}
       <div className="page-layers" style={{ position: 'absolute', inset: 0, overflow: clip ? 'hidden' : 'visible' }}>
-        {page.layers.map((l) => <LayerView key={l.id} l={l} env={env} top />)}
+        {page.layers.map((l) => (
+          <Fragment key={l.id}>
+            {backs.get(l.id)?.map((f) => <FastenerBack key={`back-${f.id}`} l={f} />)}
+            <LayerView l={l} env={env} top split={held.has(l.id)} />
+          </Fragment>
+        ))}
       </div>
       {page.paperRight && <div className="gutter-fold" style={{ left: w / 2 - h * 0.025, width: h * 0.05, height: h }} />}
       {holes && holes.length > 0 && (

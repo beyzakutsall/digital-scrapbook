@@ -120,6 +120,29 @@ export function tapePath(seed: number) {
 }
 
 /** Ticket stub: rectangle with semicircle notches on the short sides. */
+/**
+ * Washi tape in layer pixels: straight long edges, two torn ends. Each end has its own random
+ * stream, so no two ends (and no two tapes) ever tear the same way.
+ */
+export function tapePathPx(seed: number, w: number, h: number) {
+  const end = (s: number, x0: number, dir: number) => {
+    const r = rng(s);
+    const teeth = 9 + Math.floor(r() * 7);
+    const depth = Math.min(w * 0.08, h * (0.07 + r() * 0.06));
+    const pts: string[] = [];
+    let drift = (r() - 0.5) * depth;
+    for (let i = 0; i <= teeth; i++) {
+      drift = drift * 0.55 + (r() - 0.5) * depth * 0.9;
+      const jag = (i % 2 ? 1 : -1) * r() * depth * 0.45;
+      pts.push(`${(x0 + dir * (depth * 0.5 + drift + jag)).toFixed(1)},${((i / teeth) * h).toFixed(1)}`);
+    }
+    return pts;
+  };
+  const left = end(seed * 7 + 3, 0, 1);
+  const right = end(seed * 13 + 11, w, -1);
+  return `M${left[0]} L${right[0]} L${right.slice(1).join(' L')} L${left.slice().reverse().join(' L')} Z`;
+}
+
 export function ticketPath() {
   return 'M0,0 L1,0 L1,0.38 A0.12,0.12 0 0 0 1,0.62 L1,1 L0,1 L0,0.62 A0.12,0.12 0 0 0 0,0.38 Z';
 }

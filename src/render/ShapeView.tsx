@@ -1,8 +1,55 @@
 import { useId } from 'react';
-import type { ShapeLayer } from '../model/types';
+import type { BlendMode, Layer, ShapeLayer } from '../model/types';
 import {
-  blobPath, heartPath, roundedRectPath, scallopPath, starPath, tapePath, ticketPath,
+  blobPath, heartPath, rng, roundedRectPath, scallopPath, starPath, tapePath, tapePathPx, ticketPath,
 } from '../lib/geometry';
+
+/** Light fills vanish under multiply, so pale tape stays normal and lets light through instead. */
+export function isPale(c: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c.trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return lum > 0.88;
+}
+
+/** Blend a layer uses when left on "normal": coloured washi multiplies into the paper like ink. */
+export const naturalBlend = (l: Layer): BlendMode | undefined =>
+  l.kind === 'shape' && l.shape === 'tape' && !isPale(l.fill) ? 'multiply' : undefined;
+
+/** Washi: translucent, so the paper's grain shows through; a few creases; two torn ends. */
+function TapeView({ l, pid, cid }: { l: ShapeLayer; pid: string; cid: string }) {
+  const d = tapePathPx(l.seed, l.w, l.h);
+  const r = rng(l.seed ^ 0x9e3779b9);
+  const creases = Array.from({ length: 2 + Math.floor(r() * 3) }, () => {
+    const x = l.w * (0.12 + r() * 0.76), skew = (r() - 0.5) * l.h * 0.5;
+    return { x, skew, light: r() > 0.4, wid: 1.5 + r() * 3.5 };
+  });
+  const hasPattern = l.pattern && l.pattern !== 'none';
+  return (
+    <svg width="100%" height="100%" viewBox={`0 0 ${l.w} ${l.h}`} preserveAspectRatio="none"
+      style={{ display: 'block', overflow: 'visible' }}>
+      <defs>
+        {hasPattern && <Pattern id={pid} kind={l.pattern!} color={l.patternColor ?? 'rgba(255,255,255,.5)'} />}
+        <clipPath id={cid}><path d={d} /></clipPath>
+        <linearGradient id={`${cid}-g`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.22" />
+          <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.06" />
+        </linearGradient>
+      </defs>
+      <path d={d} fill={l.fill} fillOpacity={isPale(l.fill) ? 0.72 : 0.88} />
+      <g clipPath={`url(#${cid})`}>
+        {hasPattern && <rect width={l.w} height={l.h} fill={`url(#${pid})`} />}
+        <rect width={l.w} height={l.h} fill={`url(#${cid}-g)`} />
+        {creases.map((c, i) => (
+          <path key={i} d={`M${c.x - c.skew},0 L${c.x + c.skew},${l.h}`} stroke={c.light ? '#fff' : '#000'} strokeOpacity={c.light ? 0.28 : 0.07} strokeWidth={c.wid} />
+        ))}
+      </g>
+      {l.strokeWidth > 0 && <path d={d} fill="none" stroke={l.stroke} strokeWidth={l.strokeWidth} vectorEffect="non-scaling-stroke" />}
+    </svg>
+  );
+}
 
 export function shapeUnitPath(l: Pick<ShapeLayer, 'shape' | 'seed' | 'radius' | 'w' | 'h'>): string {
   switch (l.shape) {
@@ -58,6 +105,7 @@ export function ShapeView({ l }: { l: ShapeLayer }) {
   const pid = `pat-${uidBase}`;
   const cid = `clip-${uidBase}`;
   const hasPattern = l.pattern && l.pattern !== 'none';
+  if (l.shape === 'tape') return <TapeView l={l} pid={pid} cid={cid} />;
   return (
     <svg width="100%" height="100%" viewBox={`0 0 ${l.w} ${l.h}`} preserveAspectRatio="none" style={{ display: 'block', overflow: 'visible' }}>
       <defs>

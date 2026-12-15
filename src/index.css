@@ -448,3 +448,11 @@ textarea.text-edit { font-size: 22px; resize: vertical; }
 .bk-charm { pointer-events: auto; cursor: pointer; }
 .bk-spread { overflow: visible; }
 .bk-reader .reader-pos { left: 22px; transform: none; }
+
+/* paper handles: peel a corner, lift off the page */
+.handle-curl { border-radius: 4px; opacity: .85; }
+.handle-curl.on { background: var(--sel); color: #fff; }
+.handle-lift { border-radius: 999px; }
+.cut-edit { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.cut-edit .cut-pt { pointer-events: auto; cursor: grab; touch-action: none; }
+.hole-row { border-top: 1px solid var(--line, rgba(0,0,0,.08)); padding-top: 8px; margin-top: 8px; }

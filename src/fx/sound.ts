@@ -146,3 +146,40 @@ export function scratchLoop() {
     },
   };
 }
+
+/**
+ * Paper being bent or slid: a soft rustle that follows the pen's speed (0..1), with little
+ * crackles that come more often the faster it moves.
+ */
+export function rustleLoop() {
+  if (!enabled()) return { set(_speed: number) {}, stop() {} };
+  const c = ac();
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 1400;
+  f.Q.value = 0.6;
+  const g = c.createGain();
+  g.gain.value = 0;
+  src.connect(f).connect(g).connect(master!);
+  src.start();
+  let lastCrackle = 0;
+  return {
+    set(speed: number) {
+      const s = Math.max(0, Math.min(1, speed));
+      g.gain.setTargetAtTime(s * 0.16, c.currentTime, 0.04);
+      f.frequency.setTargetAtTime(900 + s * 2600, c.currentTime, 0.06);
+      const now = c.currentTime;
+      if (s > 0.08 && now - lastCrackle > 0.09 - s * 0.06 && Math.random() < 0.35 + s * 0.5) {
+        lastCrackle = now;
+        noise(c, now + 0.002, rnd(0.015, 0.04), { f0: rnd(1800, 4200), q: 2, gain: 0.05 + s * 0.2 });
+      }
+    },
+    stop() {
+      g.gain.setTargetAtTime(0, c.currentTime, 0.05);
+      setTimeout(() => src.stop(), 250);
+    },
+  };
+}

@@ -32,6 +32,52 @@ export interface BehaviorSpec {
   params: Record<string, unknown>;
 }
 
+/** How a piece is stuck to the page. */
+export type MountKind = 'glued' | 'popDot' | 'cornerTape' | 'photoCorners';
+
+/** What a piece is made of: decides its edge, its thickness and its shine. */
+export type MaterialKind = 'paper' | 'cardstock' | 'vellum' | 'photo' | 'sticker' | 'puffy' | 'epoxy' | 'acetate';
+
+export type Corner = 'tl' | 'tr' | 'bl' | 'br';
+
+export interface Material {
+  kind: MaterialKind;
+  /** Visible edge thickness in page units (0 = hairline). */
+  thickness?: number;
+  /** Colour of the back side (seen on a curled corner or a torn edge). */
+  back?: string;
+  /** A corner peeled up and folded over, `size` page units along each edge. */
+  curl?: { corner: Corner; size: number };
+}
+
+export type Blade = 'straight' | 'pinking' | 'wavy' | 'deckle';
+
+/** One outline to keep, in unit coordinates of the layer box (x, y, x, y…). */
+export interface CutPath {
+  pts: number[];
+  blade: Blade;
+  seed: number;
+}
+
+/** Non-destructive scissors: the original stays, the outlines only hide what was cut away. */
+export interface CutSpec {
+  /** Every outline is applied (a piece cut from a piece keeps both). */
+  keep: CutPath[];
+  /** Torn stretches, drawn with the white paper core showing. */
+  tears?: { pts: number[]; seed: number; core?: number }[];
+}
+
+export type HoleShape = 'circle' | 'heart' | 'arch' | 'rect' | 'star' | 'free';
+
+/** A window cut into a piece; whatever lies under it shows through. Unit coordinates. */
+export interface LayerHole {
+  id: string;
+  shape: HoleShape;
+  x: number; y: number; w: number; h: number;
+  /** Outline of a free cut, unit coordinates of the layer box. */
+  pts?: number[];
+}
+
 interface LayerBase {
   id: string;
   name: string;
@@ -46,6 +92,14 @@ interface LayerBase {
   maskSeed?: number;
   shadow?: Shadow;
   behaviors?: BehaviorSpec[];
+  /** Height above the paper in page units: draws a contact shadow plus a soft cast one. */
+  lift?: number;
+  mount?: MountKind;
+  material?: Material;
+  cut?: CutSpec;
+  holes?: LayerHole[];
+  /** The layer this one is clipped/pinned to: it follows that layer around. */
+  attachTo?: string;
 }
 
 export type PhotoFilter = 'none' | 'vintage' | 'faded' | 'bw' | 'warm' | 'cool' | 'film' | 'dreamy';
@@ -57,6 +111,8 @@ export interface ImageLayer extends LayerBase {
   outline?: { width: number; color: string }; // die-cut sticker border
   filter?: PhotoFilter;
   frame?: PhotoFrame;
+  /** A metal fastener (key into FASTENERS): drawn in two parts, the back one under the paper it holds. */
+  fastener?: string;
 }
 
 export interface TextLayer extends LayerBase {

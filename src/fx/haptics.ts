@@ -32,3 +32,24 @@ export function haptic(kind: HapticKind = 'light') {
 export function hapticSelectionStart() {
   if (isNative && useStore.getState().settings.haptics) void Haptics.selectionStart().catch(() => undefined);
 }
+
+/** How far (screen px) a gesture travels between two ticks at a slow pace. Faster = finer ticks. */
+export const TICK_TABLE = {
+  curl: 26,      // peeling a corner
+  lift: 14,      // raising a piece off the page
+  knife: 60,     // craft knife through card
+  handle: 40,    // dragging a cut handle
+} as const;
+
+/** Counts travel and gives a light tick every so often; speed is px per ms. */
+export function tickMeter(kind: keyof typeof TICK_TABLE) {
+  let acc = 0;
+  return (dist: number, speed: number) => {
+    acc += dist;
+    const step = TICK_TABLE[kind] / (1 + Math.min(2, speed * 0.8));
+    if (acc >= step) {
+      acc = 0;
+      haptic(speed > 1.2 ? 'light' : 'tick');
+    }
+  };
+}

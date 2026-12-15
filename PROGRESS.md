@@ -34,3 +34,15 @@
 | M9 — magic boxes: sandboxed mini-programs on the page (sealed iframe + small SDK: size, saved state, sounds, haptics, tilt); 5 built in (bubble wrap, firefly jar, rainy window you wipe, confetti popper, make-a-wish dandelion); “Copy a prompt for Claude” + paste-and-run code editor; content packs from the repo’s `packs/` folder appear in the app with no update at all (first: wind chime); Showcase book gets a magic-box spread; page turns never get stuck on pages that can’t be pictured | ✅ |
 | M3c — peek-through windows (circle, heart, arch, rectangle, star) cut in a right-hand page: you see the next page through it, and after turning the same hole shows the page you came from; they stay see-through while the page turns; softer gutter shading | ✅ |
 | Polish — tape tool (pull a strip of washi tape across the page, with sound), ribbon bookmark with a swinging heart charm, WebGL layer idles when nothing moves, Showcase book gets a “pens & letters” sampler spread (existing Showcase books receive it without losing changes) | ✅ |
+
+## Phase 5 — paper engineering & 3D (plan: “Dijital Scrapbook — Faz 5 Gelişim Raporu ve Yol Haritası”)
+
+### Faz 5.1 — paper material, cutting and sticking down (DOM engine)
+
+| Milestone | Status |
+|---|---|
+| M1 — data model v3: `lift`, `mount`, `material` (kind, thickness, back colour, curled corner), `cut` (outlines + torn stretches), `holes`, `attachTo`, `fastener`; migration keeps old pages pixel-identical (only names which picture is a metal fastener); unit tests for migration, cut geometry and fasteners (30 tests) | ✅ |
+| M2 — paper on the page: two-part shadow (sharp contact + soft cast, always falling away from the top-left light whatever the rotation), cut edge with thickness (cardstock shows its edge), pop-dots that slide and shift their shadow when the tablet tilts, corner tape and photo corners, peeled-up corners showing the paper’s back, puffy and epoxy stickers with a dome of light that moves with tilt | ✅ |
+| M3 — non-destructive scissors for everything (photos, paper, stickers, writing, drawings, groups): scissors keep the inside (4 blades), the craft knife lifts out a piece and leaves a window, tearing splits anything in two with a fibrous white core; cut outlines are editable with handles (drag a point, drag a midpoint to add one), one undo takes a cut back, “remove last / all cuts”, optional flatten for photos; windows (circle, heart, arch, rectangle, star, free) on any paper layer, on either page | ✅ |
+| M4 — washi tape: see-through (multiplies into the paper), soft creases, torn ends that are never the same twice; clips in two parts — the back leg goes under the paper, the front lies on top; dropped on a paper’s edge a clip grips it and follows it when the paper moves or turns | ✅ |
+| Showcase book gets a “kağıt & makas” spread (existing books receive it without losing changes) | ✅ |

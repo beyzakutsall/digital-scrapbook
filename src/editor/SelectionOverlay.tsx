@@ -1,4 +1,7 @@
-import type { Layer } from '../model/types';
+import type { Corner, Layer } from '../model/types';
+
+const CORNERS: [Corner, number, number][] = [['tl', 0, 0], ['tr', 1, 0], ['bl', 0, 1], ['br', 1, 1]];
+const curlable = (l: Layer) => (l.kind === 'image' && !l.fastener) || l.kind === 'shape' || l.kind === 'group';
 
 /** Draws selection boxes and, for a single unlocked layer, the scale/rotate/width handles.
  *  Lives inside the zoomed stage, so sizes are divided by zoom to stay finger-sized. */
@@ -37,6 +40,26 @@ export function SelectionOverlay({ layers, zoom }: { layers: Layer[]; zoom: numb
                 >
                   <svg viewBox="0 0 24 24" width="60%" height="60%"><path d="M17.6 6.4A8 8 0 1 0 20 12h-2.2a5.8 5.8 0 1 1-1.7-4.1L13.5 10.5H20V4z" fill="currentColor" /></svg>
                 </div>
+                {curlable(l) && w * zoom > 140 && h * zoom > 140 && CORNERS.map(([c, u, v]) => {
+                  const cur = l.material?.curl?.corner === c ? l.material.curl.size * l.t.scale : 0;
+                  const off = Math.max(hs * 1.3, cur * 0.92);
+                  return (
+                    <div
+                      key={c} data-handle="curl" data-corner={c} className={`handle handle-curl ${cur ? 'on' : ''}`} title="Köşeyi kıvır"
+                      style={{ width: hs * 0.8, height: hs * 0.8, left: (u ? w - off : off) - hs * 0.4, top: (v ? h - off : off) - hs * 0.4, borderWidth: bw }}
+                    >
+                      <svg viewBox="0 0 10 10" width="70%" height="70%" style={{ transform: `scale(${u ? -1 : 1}, ${v ? -1 : 1})` }}><path d="M1 1 L9 1 L1 9 Z" fill="currentColor" opacity=".8" /></svg>
+                    </div>
+                  );
+                })}
+                {l.kind !== 'ink' && (
+                  <div
+                    data-handle="lift" className="handle handle-lift" title="Yükseklik: yukarı çek"
+                    style={{ width: hs, height: hs, left: w / 2 - hs / 2, top: h + 20 / zoom, borderWidth: bw }}
+                  >
+                    <svg viewBox="0 0 24 24" width="62%" height="62%"><path d="M12 3l5 5h-3.2v8H17l-5 5-5-5h3.2V8H7z" fill="currentColor" /></svg>
+                  </div>
+                )}
                 {resizable && [0, 1].map((u) => (
                   <div
                     key={`w${u}`} data-handle="width" className="handle handle-width"

@@ -87,6 +87,7 @@ export class Runtime {
   private last = 0;
   tilt = { x: 0, y: 0 };               // -1..1 from the gyroscope (or pointer hover on desktop)
   private tiltTarget = { x: 0, y: 0 };
+  private cssTilt = { x: 0, y: 0 };
   private captured = new Map<number, BehaviorInstance>();
   time = 0;
   /** Fired the first time the page is shown (pop-ups unfold). */
@@ -174,6 +175,8 @@ export class Runtime {
     window.removeEventListener('pointercancel', this.onUp);
     window.removeEventListener('deviceorientation', this.onTilt);
     for (const { b } of this.instances) b.destroy?.();
+    this.root.style.removeProperty('--tx');
+    this.root.style.removeProperty('--ty');
     for (const h of this.handles.values()) {
       h.anim.style.transform = '';
       h.anim.style.opacity = '';
@@ -242,6 +245,12 @@ export class Runtime {
     this.time += dt;
     this.tilt.x += (this.tiltTarget.x - this.tilt.x) * Math.min(1, dt * 6);
     this.tilt.y += (this.tiltTarget.y - this.tilt.y) * Math.min(1, dt * 6);
+    // pop-dots, shadows and shine read the tilt from CSS: only touch them when it moved
+    if (Math.abs(this.tilt.x - this.cssTilt.x) > 0.004 || Math.abs(this.tilt.y - this.cssTilt.y) > 0.004) {
+      this.cssTilt = { ...this.tilt };
+      this.root.style.setProperty('--tx', this.tilt.x.toFixed(3));
+      this.root.style.setProperty('--ty', this.tilt.y.toFixed(3));
+    }
     for (const c of this.channels.values()) c.spring.step(dt);
     for (const h of this.handles.values()) h.state = blank();
     for (const { b } of this.instances) b.frame?.(dt, this);

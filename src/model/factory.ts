@@ -94,7 +94,7 @@ export function newJournal(title: string, w: number, h: number, layout: Journal[
   const now = Date.now();
   const spread = layout === 'spread';
   return {
-    id: uid(), title, schema: 2, layout, binding: 'stitched', pageW: w, pageH: h, cover: defaultCover(title),
+    id: uid(), title, schema: 3, layout, binding: 'stitched', pageW: w, pageH: h, cover: defaultCover(title),
     pages: [newPage({}, spread), newPage({ texture: 'dotgrid', color: '#fbfaf6' }, spread)],
     createdAt: now, updatedAt: now,
   };

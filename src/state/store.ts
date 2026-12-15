@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import { canvasW, cloneLayer, groupLayer, inkLayer, isSpread, newJournal, newPage, uid } from '../model/factory';
 import { toSpreadCopy } from '../model/migrate';
-import type { InkLayer, Journal, JournalSummary, Layer, Page, Palette, Stroke } from '../model/types';
+import type { Blade, InkLayer, Journal, JournalSummary, Layer, Page, Palette, Stroke, Transform } from '../model/types';
 import { rot } from '../lib/geometry';
-import type { Blade } from '../lib/scissors';
+import { followAttached } from '../lib/attach';
 import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
 
 export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase' | 'text' | 'tape';
@@ -45,7 +45,9 @@ interface State {
   /** Text box being typed into right on the page. */
   editingText: string | null;
   /** Scissors / tearing a picture: the next stroke on the page is the cut. */
-  scissors: { layerId: string; mode: 'cut' | 'tear'; blade: Blade } | null;
+  scissors: { layerId: string; mode: 'cut' | 'knife' | 'tear'; blade: Blade } | null;
+  /** Editing the handles of a cut outline (index into layer.cut.keep). */
+  cutEdit: { layerId: string; index: number } | null;
 }
 
 interface Actions {
@@ -78,7 +80,8 @@ interface Actions {
   addLayer(l: Layer): void;
   updateLayer(id: string, patch: Partial<Layer> | ((l: Layer) => void), snapshot?: boolean): void;
   /** Fast path for gestures: replaces top-level layer transforms without deep-cloning the journal. */
-  liveTransforms(updates: Record<string, Partial<Pick<Layer, 't' | 'w' | 'h'>>>): void;
+  /** Cheap per-frame patch of top-level layers (no undo step, no deep copy). */
+  liveTransforms(updates: Record<string, Partial<Layer>>): void;
   deleteSelection(): void;
   duplicateSelection(): void;
   reorder(id: string, dir: 'up' | 'down' | 'top' | 'bottom'): void;
@@ -104,6 +107,8 @@ interface Actions {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** Bump when the Showcase book gains a spread (5: pens & letters, 6: paper & scissors). */
+const SHOWCASE_VERSION = 6;
 let bootPromise: Promise<void> | null = null;
 const HISTORY = 80;
 
@@ -159,13 +164,14 @@ export const useStore = create<State & Actions>((set, get) => {
     pathEdit: null,
     editingText: null,
     scissors: null,
+    cutEdit: null,
 
     boot() {
       bootPromise ??= (async () => {
       const [palettes, settings] = await Promise.all([palettesRepo.list(), settingsRepo.load()]);
       set({ palettes, settings });
       await get().refreshLibrary();
-      if (settings.showcaseMade && settings.showcaseVersion === 4) {
+      if (settings.showcaseMade && settings.showcaseVersion >= 4 && settings.showcaseVersion < SHOWCASE_VERSION) {
         // newer spreads go into the existing Showcase book, keeping any changes made to it
         try {
           const { upgradeShowcaseBook } = await import('../showcase/showcase');
@@ -174,7 +180,7 @@ export const useStore = create<State & Actions>((set, get) => {
             const full = await journalsRepo.load(j.id);
             if (full) await upgradeShowcaseBook(full);
           }
-          get().updateSettings({ showcaseVersion: 5 });
+          get().updateSettings({ showcaseVersion: SHOWCASE_VERSION });
           await get().refreshLibrary();
         } catch (e) {
           console.warn('showcase upgrade', e);
@@ -190,7 +196,7 @@ export const useStore = create<State & Actions>((set, get) => {
             }
           }
           await createShowcaseBook();
-          get().updateSettings({ showcaseMade: true, showcaseVersion: 5 });
+          get().updateSettings({ showcaseMade: true, showcaseVersion: SHOWCASE_VERSION });
           await get().refreshLibrary();
         } catch (e) {
           console.error('showcase', e);
@@ -362,15 +368,26 @@ export const useStore = create<State & Actions>((set, get) => {
       get().mutate((j) => {
         const r = findIn(j.pages[pageIndex].layers, id);
         if (!r) return;
+        const t0 = r.list[r.index].t;
         if (typeof patch === 'function') patch(r.list[r.index]);
         else r.list[r.index] = { ...r.list[r.index], ...patch } as Layer;
+        // whatever is clipped to it comes along
+        const follow = followAttached(r.list, id, t0, r.list[r.index].t);
+        for (const l of r.list) if (follow[l.id]) l.t = follow[l.id];
       }, snapshot);
     },
     liveTransforms(updates) {
       const { journal, pageIndex } = get();
       if (!journal) return;
       const page = journal.pages[pageIndex];
-      const layers = page.layers.map((l) => (updates[l.id] ? ({ ...l, ...updates[l.id] } as Layer) : l));
+      const moving = new Set(Object.keys(updates));
+      const follow: Record<string, Transform> = {};
+      for (const l of page.layers) {
+        const t1 = updates[l.id]?.t;
+        if (t1) Object.assign(follow, followAttached(page.layers, l.id, l.t, t1, moving));
+      }
+      const layers = page.layers.map((l) => (updates[l.id] ? ({ ...l, ...updates[l.id] } as Layer)
+        : follow[l.id] ? ({ ...l, t: follow[l.id] } as Layer) : l));
       const pages = journal.pages.slice();
       pages[pageIndex] = { ...page, layers };
       set({ journal: { ...journal, pages, updatedAt: Date.now() } });
@@ -510,3 +527,6 @@ export const useStore = create<State & Actions>((set, get) => {
 });
 
 export { summarize };
+
+// dev builds: let automated checks poke at the state
+if (import.meta.env.DEV) (window as unknown as { __store: typeof useStore }).__store = useStore;

@@ -15,6 +15,7 @@ import { isSpread } from '../model/factory';
 import { Icon } from '../ui/Icon';
 import { Segmented } from '../ui/controls';
 import type { Blade } from '../lib/scissors';
+import { tr } from '../i18n/tr';
 
 const RAIL: { panel: Panel; icon: string; label: string }[] = [
   { panel: 'shapes', icon: 'plus', label: 'Add' },
@@ -55,12 +56,25 @@ function ScissorsBar() {
   const set = (p: Partial<NonNullable<typeof sc>>) => useStore.setState({ scissors: { ...sc, ...p } });
   return (
     <div className="selection-bar path-bar">
-      <span className="path-info">{sc.mode === 'cut' ? '✂︎ Draw around the part you want to keep' : 'Draw a line across the picture to tear it'}</span>
+      <Segmented<'cut' | 'knife' | 'tear'> value={sc.mode} onChange={(m) => set({ mode: m })}
+        options={[{ value: 'cut', label: '✂︎ Makas' }, { value: 'knife', label: '🔪 Bıçak' }, { value: 'tear', label: '✋ Yırt' }]} />
+      <span className="path-info">{sc.mode === 'cut' ? tr.cut.drawLoop : sc.mode === 'knife' ? tr.cut.drawKnife : tr.cut.drawTear}</span>
       {sc.mode === 'cut' && (
         <Segmented<Blade> value={sc.blade} onChange={(b) => set({ blade: b })}
-          options={[{ value: 'straight', label: 'Straight' }, { value: 'pinking', label: 'Pinking' }, { value: 'wavy', label: 'Wavy' }, { value: 'deckle', label: 'Deckle' }]} />
+          options={(Object.keys(tr.blades) as Blade[]).map((b) => ({ value: b, label: tr.blades[b] }))} />
       )}
-      <button className="btn subtle" onClick={() => useStore.setState({ scissors: null })}>Cancel</button>
+      <button className="btn subtle" onClick={() => useStore.setState({ scissors: null })}>{tr.common.cancel}</button>
+    </div>
+  );
+}
+
+function CutEditBar() {
+  const ce = useStore((s) => s.cutEdit);
+  if (!ce) return null;
+  return (
+    <div className="selection-bar path-bar">
+      <span className="path-info">✂︎ Pembe noktaları sürükleyerek kesim yolunu düzelt; küçük noktalar yeni köşe ekler.</span>
+      <button className="btn primary" onClick={() => useStore.setState({ cutEdit: null })}>{tr.common.done}</button>
     </div>
   );
 }
@@ -198,6 +212,7 @@ export function Editor() {
             {!pathEditing && !scissoring && tool !== 'draw' && tool !== 'erase' && <SelectionBar />}
             <PathEditBar />
             <ScissorsBar />
+            <CutEditBar />
           </div>
           {panel === 'inspector' && <Inspector />}
           {panel === 'layers' && <LayersPanel />}

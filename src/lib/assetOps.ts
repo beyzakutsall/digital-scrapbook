@@ -3,6 +3,7 @@ import { uid } from '../model/factory';
 import type { AssetMeta, ImageLayer } from '../model/types';
 import { assetsRepo } from '../storage/repo';
 import { loadImage } from './assets';
+import { remapCut } from './cutpath';
 import { makeSticker, removeBackground, trimWithRect, type StickerOptions } from './imageOps';
 
 export interface Crop { x: number; y: number; w: number; h: number; srcW: number; srcH: number }
@@ -85,8 +86,11 @@ export function replaceLayerAsset(l: ImageLayer, next: AssetMeta, crop?: Crop) {
     if (l.t.flipX) ox = -ox;
     const a = (l.t.rotation * Math.PI) / 180;
     const dx = ox * Math.cos(a) - oy * Math.sin(a), dy = ox * Math.sin(a) + oy * Math.cos(a);
+    // cut outlines stay where they were on the page
+    const kept = l.cut || l.holes?.length
+      ? remapCut(l, crop.x / crop.srcW, crop.y / crop.srcH, crop.w / crop.srcW, crop.h / crop.srcH) : {};
     s.updateLayer(l.id, {
-      assetId: next.id, w, h, outline: undefined, t: { ...l.t, x: l.t.x + dx, y: l.t.y + dy },
+      assetId: next.id, w, h, outline: undefined, t: { ...l.t, x: l.t.x + dx, y: l.t.y + dy }, ...kept,
     } as Partial<ImageLayer>);
     return;
   }

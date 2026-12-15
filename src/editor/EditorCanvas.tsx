@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, type View } from '../state/store';
 import { canvasW, shapeLayer, textLayer, uid } from '../model/factory';
-import type { Layer, Stroke, TextLayer, Transform } from '../model/types';
+import type { Corner, Layer, Stroke, TextLayer, Transform } from '../model/types';
 import { drawStroke, strokesNear } from '../ink/draw';
-import { cutLayer, tearLayer } from '../lib/scissors';
+import { knifeCut, scissorCut, tearAny } from '../lib/scissors';
 import { holesFor, unitPath } from '../lib/windows';
 import { play } from '../fx/sound';
-import { haptic } from '../fx/haptics';
-import type { ImageLayer } from '../model/types';
+import { haptic, tickMeter } from '../fx/haptics';
+import { rustleLoop } from '../fx/sound';
+import { flatten, pageToUnit, pairs, unitToPage, type V } from '../lib/cutpath';
+import { findHolder } from '../lib/attach';
+import { tr } from '../i18n/tr';
+import { liftOf } from '../render/paperFx';
 import { clamp, rot } from '../lib/geometry';
 import { sampleColor } from '../lib/eyedrop';
 import { PageView } from '../render/PageView';
@@ -27,7 +31,10 @@ type Gesture =
   | { kind: 'ink'; pointerId: number; stroke: Stroke }
   | { kind: 'erase'; pointerId: number; dirty: boolean }
   | { kind: 'scissor'; pointerId: number; pts: [number, number][]; travel: number; last: Pt }
-  | { kind: 'tapePull'; pointerId: number; a: Pt; b: Pt; color: string };
+  | { kind: 'tapePull'; pointerId: number; a: Pt; b: Pt; color: string }
+  | { kind: 'curl'; id: string; corner: Corner; dirty: boolean; last: Pt; lastT: number; tick: ReturnType<typeof tickMeter>; sound: ReturnType<typeof rustleLoop> }
+  | { kind: 'lift'; id: string; startY: number; lift0: number; dirty: boolean; last: Pt; lastT: number; tick: ReturnType<typeof tickMeter> }
+  | { kind: 'cutHandle'; id: string; index: number; i: number; pts: V[]; dirty: boolean; last: Pt; tick: ReturnType<typeof tickMeter> };
 
 const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
 const angle = (a: Pt, b: Pt) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
@@ -48,6 +55,7 @@ export function EditorCanvas() {
   const selection = useStore((s) => s.selection);
   const tool = useStore((s) => s.tool);
   const pathEdit = useStore((s) => s.pathEdit);
+  const cutEdit = useStore((s) => s.cutEdit);
   const page = journal.pages[pageIndex];
   const CW = canvasW(journal);
 
@@ -62,7 +70,7 @@ export function EditorCanvas() {
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const longPress = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const raf = useRef<number>(0);
-  const pendingLive = useRef<Record<string, Partial<Pick<Layer, 't' | 'w' | 'h'>>>>({});
+  const pendingLive = useRef<Record<string, Partial<Layer>>>({});
   const overlay = useRef<HTMLCanvasElement>(null);
   const predicted = useRef<number[]>([]);
   const ovRaf = useRef(0);
@@ -98,7 +106,7 @@ export function EditorCanvas() {
     pendingLive.current = {};
     if (Object.keys(u).length) useStore.getState().liveTransforms(u);
   }, []);
-  const queueLive = (id: string, patch: Partial<Pick<Layer, 't' | 'w' | 'h'>>) => {
+  const queueLive = (id: string, patch: Partial<Layer>) => {
     pendingLive.current[id] = { ...pendingLive.current[id], ...patch };
     if (!raf.current) raf.current = requestAnimationFrame(flushLive);
   };
@@ -203,7 +211,7 @@ export function EditorCanvas() {
       g.font = `${44 / v.zoom}px system-ui`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(tear ? '✋' : '✂️', 0, 0);
+      g.fillText(tear ? '✋' : st.scissors?.mode === 'knife' ? '🔪' : '✂️', 0, 0);
       g.restore();
       return;
     }
@@ -338,6 +346,41 @@ export function EditorCanvas() {
     const handle = (e.target as HTMLElement).closest?.('[data-handle]') as HTMLElement | null;
     const touchOnlyNavigates = s.settings.stylusOnly && e.pointerType === 'touch';
 
+    // dragging a point of a cut outline (or a midpoint, which adds one)
+    const cutPt = (e.target as Element).closest?.('[data-cut-pt]') as SVGElement | null;
+    if (cutPt && s.cutEdit && !touchOnlyNavigates) {
+      const l = s.findLayer(s.cutEdit.layerId);
+      const k = l?.cut?.keep[s.cutEdit.index];
+      if (l && k) {
+        const pts = pairs(k.pts);
+        let i = Number(cutPt.dataset.cutPt);
+        if (cutPt.dataset.mid) {
+          const [a, b] = [pts[i], pts[(i + 1) % pts.length]];
+          pts.splice(i + 1, 0, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+          i += 1;
+        }
+        gesture.current = { kind: 'cutHandle', id: l.id, index: s.cutEdit.index, i, pts, dirty: false, last: { x: e.clientX, y: e.clientY }, tick: tickMeter('handle') };
+        tapInfo.current = null;
+        haptic('tick');
+        return;
+      }
+    }
+
+    if (handle && !touchOnlyNavigates && s.selection.length === 1 && (handle.dataset.handle === 'curl' || handle.dataset.handle === 'lift')) {
+      const l = s.findLayer(s.selection[0])!;
+      const now = performance.now();
+      if (handle.dataset.handle === 'curl') {
+        gesture.current = {
+          kind: 'curl', id: l.id, corner: handle.dataset.corner as Corner, dirty: false, last: { x: e.clientX, y: e.clientY }, lastT: now,
+          tick: tickMeter('curl'), sound: rustleLoop(),
+        };
+      } else {
+        gesture.current = { kind: 'lift', id: l.id, startY: e.clientY, lift0: liftOf(l), dirty: false, last: { x: e.clientX, y: e.clientY }, lastT: now, tick: tickMeter('lift') };
+      }
+      tapInfo.current = null;
+      return;
+    }
+
     if (handle && !touchOnlyNavigates && s.selection.length === 1) {
       const l = s.findLayer(s.selection[0])!;
       const kind = handle.dataset.handle!;
@@ -426,8 +469,51 @@ export function EditorCanvas() {
         g.travel = 0;
         play('snip', { pitch: 0.85 + Math.random() * 0.3, volume: 0.6 });
         haptic('tick');
+      } else if (g.travel > 70 && s.scissors?.mode === 'knife') {
+        g.travel = 0;
+        play('peel', { pitch: 1.6 + Math.random() * 0.3, volume: 0.25 });
+        haptic('tick');
       }
       queueOverlay();
+      return;
+    }
+
+    if (g.kind === 'curl' || g.kind === 'lift') {
+      const now = performance.now();
+      const d = Math.hypot(e.clientX - g.last.x, e.clientY - g.last.y);
+      const speed = d / Math.max(1, now - g.lastT);
+      g.last = { x: e.clientX, y: e.clientY };
+      g.lastT = now;
+      const l = s.findLayer(g.id);
+      if (!l) return;
+      markDirty(g);
+      g.tick(d, speed);
+      if (g.kind === 'curl') {
+        g.sound.set(speed / 1.4);
+        const [u, v] = pageToUnit(l, [toPage(e.clientX, e.clientY).x, toPage(e.clientX, e.clientY).y]);
+        const dx = (g.corner === 'tl' || g.corner === 'bl' ? u : 1 - u) * l.w;
+        const dy = (g.corner === 'tl' || g.corner === 'tr' ? v : 1 - v) * l.h;
+        const size = clamp((dx + dy) / 2, 0, Math.min(l.w, l.h) * 0.9);
+        const mat = l.material ?? { kind: 'paper' as const };
+        queueLive(g.id, { material: { ...mat, curl: size < 10 ? undefined : { corner: g.corner, size: Math.round(size) } } });
+      } else {
+        const lift = clamp(g.lift0 + ((g.startY - e.clientY) / s.view.zoom) * 0.12, 0, 60);
+        queueLive(g.id, { lift: Math.round(lift * 2) / 2, shadow: undefined });
+      }
+      return;
+    }
+    if (g.kind === 'cutHandle') {
+      const l = s.findLayer(g.id);
+      const k = l?.cut?.keep[g.index];
+      if (!l || !k) return;
+      markDirty(g);
+      g.tick(Math.hypot(e.clientX - g.last.x, e.clientY - g.last.y), 0.5);
+      g.last = { x: e.clientX, y: e.clientY };
+      const p = toPage(e.clientX, e.clientY);
+      g.pts[g.i] = pageToUnit(l, [p.x, p.y]);
+      const keep = l.cut!.keep.slice();
+      keep[g.index] = { ...k, pts: flatten(g.pts) };
+      queueLive(g.id, { cut: { ...l.cut!, keep } });
       return;
     }
 
@@ -534,6 +620,31 @@ export function EditorCanvas() {
       gesture.current = { kind: 'none' };
       return;
     }
+    if (g.kind === 'curl' || g.kind === 'lift' || g.kind === 'cutHandle') {
+      gesture.current = { kind: 'none' };
+      if (g.kind === 'curl') g.sound.stop();
+      if (g.kind === 'lift' && g.dirty) {
+        const l = s.findLayer(g.id);
+        if (l && liftOf(l) > 8 && g.lift0 <= 8) { play('pop', { volume: 0.35 }); haptic('light'); }
+      }
+      return;
+    }
+    if (g.kind === 'move' && g.dirty && pointers.current.size === 0) {
+      // a clip dropped on a paper's edge grips it; dropped on bare page it lets go
+      const page = s.page();
+      for (const id of g.ids) {
+        const l = page?.layers.find((x) => x.id === id);
+        if (!l || l.kind !== 'image' || !l.fastener || !page) continue;
+        const holder = findHolder(page.layers, id);
+        if ((holder?.id ?? undefined) === l.attachTo) continue;
+        s.updateLayer(id, { attachTo: holder?.id }, false);
+        if (holder) {
+          play('clip');
+          haptic('medium');
+          s.notify(tr.attach.clipped);
+        }
+      }
+    }
     if (g.kind === 'tapePull') {
       gesture.current = { kind: 'none' };
       queueOverlay();
@@ -554,11 +665,12 @@ export function EditorCanvas() {
       queueOverlay();
       const sc = s.scissors;
       const l = sc ? s.findLayer(sc.layerId) : null;
-      if (!sc || !l || l.kind !== 'image') return;
+      if (!sc || !l) return;
       useStore.setState({ scissors: null });
       const pts = g.pts;
-      if (sc.mode === 'cut') void cutLayer(l as ImageLayer, pts, sc.blade).catch((err) => s.notify(`Could not cut: ${(err as Error).message}`));
-      else void tearLayer(l as ImageLayer, pts[0], pts[pts.length - 1]).catch((err) => s.notify(`Could not tear: ${(err as Error).message}`));
+      if (sc.mode === 'cut') scissorCut(l, pts, sc.blade);
+      else if (sc.mode === 'knife') knifeCut(l, pts);
+      else tearAny(l, pts[0], pts[pts.length - 1]);
       return;
     }
     // Lifting one of two fingers: carry on with a one-finger pan rather than jumping.
@@ -658,6 +770,7 @@ export function EditorCanvas() {
         {guides.v !== false && <div className="guide guide-v" style={{ left: guides.v, height: journal.pageH, width: 2 / view.zoom }} />}
         {guides.h && <div className="guide guide-h" style={{ top: journal.pageH / 2, width: CW, height: 2 / view.zoom }} />}
         <SelectionOverlay layers={page.layers.filter((l) => selection.includes(l.id))} zoom={view.zoom} />
+        {cutEdit && <CutEditOverlay layer={page.layers.find((l) => l.id === cutEdit.layerId)} index={cutEdit.index} zoom={view.zoom} w={CW} h={journal.pageH} />}
         {pathEdit && (
           <svg className="path-overlay" width={CW} height={journal.pageH}>
             <polyline points={pathEdit.points.map((q) => q.join(',')).join(' ')} fill="none" stroke="#e2508c"
@@ -671,6 +784,24 @@ export function EditorCanvas() {
       <canvas ref={overlay} className="ink-overlay" />
       <InlineTextEditor stage={stage} />
     </div>
+  );
+}
+
+/** Handles on a cut outline: drag a point to move it, drag a small midpoint to add one. */
+function CutEditOverlay({ layer, index, zoom, w, h }: { layer?: Layer; index: number; zoom: number; w: number; h: number }) {
+  const k = layer?.cut?.keep[index];
+  if (!layer || !k) return null;
+  const pts = pairs(k.pts).map((p) => unitToPage(layer, p));
+  const r = 9 / zoom;
+  return (
+    <svg className="cut-edit" width={w} height={h}>
+      <polygon points={pts.map((q) => q.join(',')).join(' ')} fill="rgba(226,80,140,.06)" stroke="#e2508c" strokeWidth={2.5 / zoom} strokeDasharray={`${10 / zoom} ${7 / zoom}`} />
+      {pts.map((a, i) => {
+        const b = pts[(i + 1) % pts.length];
+        return <circle key={`m${i}`} className="cut-pt" data-cut-pt={i} data-mid="1" cx={(a[0] + b[0]) / 2} cy={(a[1] + b[1]) / 2} r={r * 0.6} fill="#fff" stroke="#e2508c" strokeWidth={2 / zoom} opacity={0.75} />;
+      })}
+      {pts.map(([x, y], i) => <circle key={i} className="cut-pt" data-cut-pt={i} cx={x} cy={y} r={r} fill="#e2508c" stroke="#fff" strokeWidth={3 / zoom} />)}
+    </svg>
   );
 }
 

@@ -2,7 +2,9 @@
 // app can do. Safe to run again (assets use fixed ids; a fresh journal is made).
 
 import { groupLayer, imageLayer, inkLayer, newPage, shapeLayer, textLayer, uid } from '../model/factory';
-import type { AssetMeta, BehaviorSpec, Journal, Layer, ModuleLayer, Page, Popup, PopupPiece, Stroke, TextLayer } from '../model/types';
+import type { AssetMeta, BehaviorSpec, CutPath, ImageLayer, Journal, Layer, ModuleLayer, Page, Popup, PopupPiece, ShapeLayer, Stroke, TextLayer } from '../model/types';
+import { tearSplit } from '../lib/cutpath';
+import { FASTENERS } from './fasteners';
 import { assetsRepo, journalsRepo } from '../storage/repo';
 import { toSpreadCopy } from '../model/migrate';
 import * as ART from './art';
@@ -68,6 +70,13 @@ async function ensureAssets() {
       source: 'generated', createdAt: Date.now(),
     };
     await assetsRepo.put(meta, new Blob([svg], { type: 'image/svg+xml' }));
+  }
+  for (const [k, f] of Object.entries(FASTENERS)) {
+    if (have.has(`fx-${k}`)) continue;
+    await assetsRepo.put({
+      id: `fx-${k}`, name: f.name, mime: 'image/svg+xml', kind: 'image', w: f.w, h: f.h, folder: 'Stickers', tags: ['fastener'],
+      source: 'generated', createdAt: Date.now(),
+    }, new Blob([f.svg], { type: 'image/svg+xml' }));
   }
   if (!have.has(id('teacup'))) {
     try {
@@ -497,12 +506,137 @@ function pensSpread(): Page {
   return p;
 }
 
+// ---- paper, scissors and how things are stuck down (Faz 5.1) -------------------------
+
+const ellipse = (cx: number, cy: number, rx: number, ry: number, n = 48) =>
+  Array.from({ length: n }, (_, i) => [cx + Math.cos((i / n) * Math.PI * 2) * rx, cy + Math.sin((i / n) * Math.PI * 2) * ry]).flat()
+    .map((v) => Math.round(v * 10000) / 10000);
+const heartUnit = (n = 64) => Array.from({ length: n }, (_, i) => {
+  const t = (i / n) * Math.PI * 2;
+  const x = 16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+  return [0.5 + x / 40, 0.46 - y / 40];
+}).flat().map((v) => Math.round(v * 10000) / 10000);
+
+function rect(x: number, y: number, w: number, h: number, fill: string, extra: Partial<ShapeLayer> = {}): ShapeLayer {
+  const l = shapeLayer('rect', x, y, fill);
+  l.w = w;
+  l.h = h;
+  return Object.assign(l, extra);
+}
+
+function fastener(key: string, x: number, y: number, rot: number, scale = 1): ImageLayer {
+  const f = FASTENERS[key];
+  const l = imageLayer(`fx-${key}`, f.name, f.w, f.h, x, y);
+  l.t.rotation = rot;
+  l.t.scale = scale;
+  l.fastener = key;
+  return l;
+}
+
+function paperSpread(): Page {
+  const p = newPage({ texture: 'kraft', color: '#d8bd93', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'watercolor', color: '#f6f1e7' };
+  const R = W;
+  const title = text('kağıt & makas', 600, 150, 104, 'Dancing Script', '#5a3517', 1000);
+  title.name = 'showcase-paper';
+
+  // a photo held by photo corners, with a paper clip gripping its top edge
+  const photo = img('polaroid', 430, 620, 0.95, -4);
+  photo.material = { kind: 'photo' };
+  photo.mount = 'photoCorners';
+  const clip = fastener('clip', 560, 330, 8, 0.8);
+  clip.attachTo = photo.id;
+
+  // a lined card stuck down with corner tape, its corner peeling up
+  const card = rect(880, 760, 520, 380, '#fdf8ec', {
+    pattern: 'grid', patternColor: 'rgba(120,150,190,.22)', material: { kind: 'cardstock', curl: { corner: 'br', size: 92 }, back: '#efe6d2' },
+    mount: 'cornerTape',
+  });
+  card.t.rotation = 5;
+  const cardText = text('pop-dot, köşe bandı,\nkıvrık köşe…', 870, 740, 50, 'Caveat', '#2b3a55', 460);
+  cardText.h = 140;
+  cardText.t.rotation = 5;
+
+  // a torn strip of pink paper: two halves, white core on the tear
+  const strip = rect(470, 1230, 640, 210, '#f2b8c6', { pattern: 'dots', patternColor: 'rgba(255,255,255,.55)', material: { kind: 'paper' }, lift: 3 });
+  strip.t.rotation = -3;
+  const torn = tearSplit(strip, [strip.t.x + 40, strip.t.y - 160], [strip.t.x - 30, strip.t.y + 160], 2468);
+  const strip2: ShapeLayer = { ...structuredClone(strip), id: uid(), name: 'Rect (yırtık)' };
+  strip.cut = { keep: [{ pts: torn.one, blade: 'straight', seed: 1 }], tears: [{ pts: torn.line, seed: 2468, core: 1 }] };
+  strip2.cut = { keep: [{ pts: torn.two, blade: 'straight', seed: 2 }], tears: [{ pts: torn.line, seed: 2469, core: 0.4 }] };
+  // `one` is the half on the left of the tear: pull the halves apart
+  strip.t = { ...strip.t, x: strip.t.x - 30, rotation: -5 };
+  strip2.t = { ...strip2.t, x: strip2.t.x + 30, rotation: -1 };
+  const torntext = text('yırt → beyaz lif kenarı', 470, 1420, 44, 'Patrick Hand', '#5a3517', 700);
+
+  const wash1 = tape(300, 330, -32, '#e9a6a6', 280);
+  wash1.seed = 11;
+  const wash2 = tape(1060, 560, 24, '#9ec5c9', 240);
+  wash2.seed = 7777;
+  wash2.pattern = 'grid';
+
+  // right page: a window cut in cardstock with a rose behind it
+  const rose = img('rose', R + 330, 560, 1.05, 8);
+  const frame = rect(R + 330, 600, 480, 600, '#c7a27a', {
+    material: { kind: 'cardstock', thickness: 3 }, lift: 4,
+    holes: [{ id: uid(), shape: 'arch', x: 0.2, y: 0.14, w: 0.6, h: 0.56 }],
+  });
+  frame.t.rotation = -2;
+  const frameText = text('pencere', R + 330, 830, 52, 'Kalam', '#fdf8ec', 400);
+  frameText.t.rotation = -2;
+
+  // pinking-shears gingham label
+  const label = rect(R + 900, 520, 460, 320, '#cfe0f2', { pattern: 'gingham', patternColor: 'rgba(80,120,170,.28)', material: { kind: 'paper' }, lift: 5 });
+  label.cut = { keep: [{ pts: ellipse(0.5, 0.5, 0.46, 0.44), blade: 'pinking', seed: 5 } as CutPath] };
+  label.t.rotation = 6;
+  const labelText = text('zikzak makas', R + 900, 520, 54, 'Pacifico', '#2b3a55', 420);
+  labelText.t.rotation = 6;
+
+  // craft knife: a heart taken out of a kraft tag, lifted next to its window
+  const heartPts = heartUnit();
+  const tag = rect(R + 400, 1340, 440, 360, '#a77d55', {
+    material: { kind: 'cardstock', thickness: 2.5 }, lift: 2,
+    holes: [{ id: uid(), shape: 'free', x: 0.25, y: 0.2, w: 0.5, h: 0.55, pts: heartPts }],
+  });
+  const piece: ShapeLayer = { ...structuredClone(tag), id: uid(), name: 'Kalp (parça)', holes: undefined, lift: 10,
+    cut: { keep: [{ pts: heartPts, blade: 'straight', seed: 3 }] } };
+  piece.t = { ...piece.t, x: tag.t.x + 250, y: tag.t.y - 60, rotation: 14 };
+
+  // puffy and epoxy stickers on pop-dots
+  const puffy = img('heart', R + 940, 1080, 1.3, -8);
+  puffy.material = { kind: 'puffy' };
+  puffy.mount = 'popDot';
+  const epoxy = img('starfish', R + 1010, 1380, 1.05, 12);
+  epoxy.material = { kind: 'epoxy' };
+  epoxy.mount = 'popDot';
+  const binder = fastener('binder', R + 330, 270, -4, 0.7);
+  binder.attachTo = frame.id;
+  const hint = text('Düzenle’de bir parçayı seç: Malzeme ve montaj · Kesme · Pencere.\nOkurken tableti eğ: pop-dot’lar ve parlak stickerlar ışıkla oynar.', R + 620, 1630, 34, 'Patrick Hand', '#6f6254', 1100);
+  hint.h = 100;
+  p.layers.push(
+    title, wash1, photo, clip, card, cardText, strip2, strip, torntext, wash2,
+    rose, frame, frameText, binder, label, labelText, tag, piece, puffy, epoxy, hint,
+  );
+  return p;
+}
+
+/** Spreads that came with later updates: [marker layer name, builder, where it goes]. */
+const LATER_SPREADS: [string, () => Page, number][] = [
+  ['showcase-pens', pensSpread, 3],
+  ['showcase-paper', paperSpread, 4],
+];
+
 /** Adds spreads that came with later updates to an existing Showcase book, keeping her changes. */
 export async function upgradeShowcaseBook(j: Journal): Promise<boolean> {
-  const has = j.pages.some((pg) => pg.layers.some((l) => l.name === 'showcase-pens'));
-  if (has || !j.layout || j.layout !== 'spread') return false;
-  await ensureAssets();
-  j.pages.splice(Math.min(3, j.pages.length), 0, pensSpread());
+  if (!j.layout || j.layout !== 'spread') return false;
+  let changed = false;
+  for (const [marker, build, at] of LATER_SPREADS) {
+    if (j.pages.some((pg) => pg.layers.some((l) => l.name === marker))) continue;
+    if (!changed) await ensureAssets();
+    j.pages.splice(Math.min(at, j.pages.length), 0, build());
+    changed = true;
+  }
+  if (!changed) return false;
   j.updatedAt = Date.now();
   await journalsRepo.save(j);
   return true;
@@ -520,7 +654,7 @@ export async function createShowcaseBook(): Promise<Journal> {
   };
   const book = toSpreadCopy(single);
   book.title = 'Showcase book';
-  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread());
+  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread(), paperSpread());
   await journalsRepo.save(book);
   return book;
 }

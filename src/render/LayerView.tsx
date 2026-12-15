@@ -3,9 +3,11 @@ import type { ImageLayer, Layer, ModuleLayer } from '../model/types';
 import { maskPath } from '../lib/geometry';
 import { useAssetUrl } from '../lib/assets';
 import { getModule, type ModuleInstance } from '../engine/modules';
-import { ShapeView } from './ShapeView';
 import { TextView } from './TextView';
 import { InkView } from './InkView';
+import { CurlFlap, Gloss, MountDecor, PaperClips, TearCores, paperFilters, parallaxStyle } from './paperFx';
+import { ShapeView, naturalBlend, shapeUnitPath } from './ShapeView';
+import { fastenerMarkup } from '../showcase/fasteners';
 
 export interface RenderEnv {
   playing: boolean;
@@ -35,7 +37,12 @@ function ImageContent({ l }: { l: ImageLayer }) {
   if (!url) return <div className="img-loading" />;
   const filter = l.filter && l.filter !== 'none' ? PHOTO_FILTERS[l.filter] : undefined;
   const img = <img src={url} alt="" draggable={false} style={{ width: '100%', height: '100%', display: 'block', objectFit: l.frame && l.frame !== 'none' ? 'cover' : 'fill', filter }} />;
-  if (!l.frame || l.frame === 'none') return img;
+  if (!l.frame || l.frame === 'none') {
+    if (l.material?.kind === 'puffy' || l.material?.kind === 'epoxy') {
+      return <div style={{ position: 'relative', width: '100%', height: '100%' }}>{img}<Gloss l={l} url={url} /></div>;
+    }
+    return img;
+  }
   const m = Math.min(l.w, l.h);
   const pad = l.frame === 'polaroid' ? [m * 0.06, m * 0.06, m * 0.22, m * 0.06]
     : l.frame === 'instax' ? [m * 0.07, m * 0.07, m * 0.2, m * 0.07]
@@ -78,10 +85,26 @@ function ModuleContent({ l, env }: { l: ModuleLayer; env: RenderEnv }) {
   return <div ref={host} style={{ width: '100%', height: '100%', position: 'relative' }} />;
 }
 
-function Content({ l, env }: { l: Layer; env: RenderEnv }) {
+/** A metal fastener drawn from its artwork: the back leg (under the paper), the front, or both. */
+export function FastenerArt({ k, part }: { k: string; part: 'back' | 'front' | 'both' }) {
+  const html = fastenerMarkup(k, part);
+  if (html == null) return null;
+  return <div style={{ width: '100%', height: '100%' }} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+const shapeMaskUrl = (d: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'><path d='${d}'/></svg>`)}`;
+
+function Content({ l, env, split }: { l: Layer; env: RenderEnv; split?: boolean }) {
   switch (l.kind) {
-    case 'image': return <ImageContent l={l} />;
-    case 'shape': return <ShapeView l={l} />;
+    case 'image':
+      if (l.fastener && fastenerMarkup(l.fastener, 'front') != null) return <FastenerArt k={l.fastener} part={split ? 'front' : 'both'} />;
+      return <ImageContent l={l} />;
+    case 'shape':
+      if (l.material?.kind === 'puffy' || l.material?.kind === 'epoxy') {
+        return <div style={{ position: 'relative', width: '100%', height: '100%' }}><ShapeView l={l} /><Gloss l={l} url={shapeMaskUrl(shapeUnitPath(l))} /></div>;
+      }
+      return <ShapeView l={l} />;
     case 'text': return <TextView l={l} onMeasure={env.onTextMeasure ? (h) => env.onTextMeasure!(l.id, h) : undefined} />;
     case 'module':
       if (env.snapshot && l.moduleId === 'magicbox') {
@@ -102,7 +125,11 @@ function Content({ l, env }: { l: Layer; env: RenderEnv }) {
   }
 }
 
-export const LayerView = memo(function LayerView({ l, env, top }: { l: Layer; env: RenderEnv; top?: boolean }) {
+export const LayerView = memo(function LayerView({ l, env, top, split }: {
+  l: Layer; env: RenderEnv; top?: boolean;
+  /** A fastener whose back leg is drawn separately, under the paper it grips. */
+  split?: boolean;
+}) {
   const clipId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (l.hidden) return null;
   const mask = l.mask && l.mask !== 'none' ? maskPath(l.mask, l.maskSeed ?? 1, l.w, l.h) : null;
@@ -110,7 +137,7 @@ export const LayerView = memo(function LayerView({ l, env, top }: { l: Layer; en
   const outer: CSSProperties = {
     position: 'absolute', left: 0, top: 0, width: l.w, height: l.h,
     transform: layerTransform(l), transformOrigin: 'center center',
-    opacity: l.opacity, mixBlendMode: l.blend === 'normal' ? undefined : l.blend,
+    opacity: l.opacity, mixBlendMode: l.blend === 'normal' ? naturalBlend(l) : l.blend,
   };
   const filters: string[] = [];
   if (l.kind === 'image' && l.outline && l.outline.width > 0) {
@@ -121,6 +148,7 @@ export const LayerView = memo(function LayerView({ l, env, top }: { l: Layer; en
       filters.push(`drop-shadow(${(Math.cos(a) * w).toFixed(1)}px ${(Math.sin(a) * w).toFixed(1)}px 0 ${l.outline.color})`);
     }
   }
+  filters.push(...paperFilters(l));
   if (l.shadow) filters.push(`drop-shadow(${l.shadow.x}px ${l.shadow.y}px ${l.shadow.blur}px ${l.shadow.color})`);
 
   return (
@@ -129,17 +157,37 @@ export const LayerView = memo(function LayerView({ l, env, top }: { l: Layer; en
         || (l.kind === 'ink' && l.strokes.some((s) => s.pen === 'neon')) ? '1' : undefined}>
       {/* the interactive runtime animates this node; the outer one keeps the saved transform */}
       <div data-anim className="anim" style={{ width: '100%', height: '100%', transformStyle: 'preserve-3d' }}>
-      <div style={{ width: '100%', height: '100%', filter: filters.length ? filters.join(' ') : undefined }}>
+      <div style={{ width: '100%', height: '100%', position: 'relative', filter: filters.length ? filters.join(' ') : undefined, ...parallaxStyle(l) }}>
         {mask && (
           <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
             <clipPath id={`m-${clipId}`} clipPathUnits="objectBoundingBox"><path d={mask} /></clipPath>
           </svg>
         )}
         <div style={{ width: '100%', height: '100%', clipPath: mask ? `url(#m-${clipId})` : undefined }}>
-          <Content l={l} env={env} />
+          <PaperClips l={l} uid={clipId}>
+            <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+              <Content l={l} env={env} split={split} />
+              <TearCores l={l} />
+            </div>
+          </PaperClips>
         </div>
+        <CurlFlap l={l} />
+        <MountDecor l={l} />
       </div>
       </div>
     </div>
   );
 });
+
+/** The back leg of a clip, drawn just under the paper it grips (not hit-testable). */
+export function FastenerBack({ l }: { l: Layer }) {
+  if (l.hidden || l.kind !== 'image' || !l.fastener) return null;
+  return (
+    <div aria-hidden style={{
+      position: 'absolute', left: 0, top: 0, width: l.w, height: l.h, transform: layerTransform(l), transformOrigin: 'center center',
+      opacity: l.opacity, pointerEvents: 'none',
+    }}>
+      <FastenerArt k={l.fastener} part="back" />
+    </div>
+  );
+}

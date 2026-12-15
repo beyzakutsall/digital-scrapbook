@@ -15,6 +15,7 @@ import { ShapeView } from '../render/ShapeView';
 import { listModules } from '../engine';
 import type { AssetMeta, ModuleLayer } from '../model/types';
 import { FASTENERS } from '../showcase/fasteners';
+import { findHolder } from '../lib/attach';
 import { MAGIC_EXAMPLES, type MagicDef } from '../magic/examples';
 import { packCode, packMagic } from '../lib/packs';
 import { useEffect } from 'react';
@@ -70,7 +71,13 @@ async function addFastener(key: string, x: number, y: number) {
   }
   const l = imageLayer(id, f.name, f.w, f.h, x, y);
   l.t.rotation = (Math.random() - 0.5) * 30;
-  useStore.getState().addLayer(l);
+  l.fastener = key;
+  const st = useStore.getState();
+  st.addLayer(l);
+  // landing on a paper: grip it straight away
+  const page = useStore.getState().page();
+  const holder = page ? findHolder(page.layers, l.id) : null;
+  if (holder) st.updateLayer(l.id, { attachTo: holder.id }, false);
   play(f.sound);
   haptic(f.sound === 'staple' ? 'heavy' : 'medium');
 }
