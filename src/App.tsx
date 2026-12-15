@@ -5,13 +5,21 @@ import { Library } from './library/Library';
 import { Editor } from './editor/Editor';
 import { JournalOverview } from './overview/JournalOverview';
 import { registerAllCustomFonts } from './lib/assets';
+import { collectInbox, syncCanvaPack } from './lib/inbox';
 
 export default function App() {
   const screen = useStore((s) => s.screen);
   const toast = useStore((s) => s.toast);
+  const busy = useStore((s) => s.busy);
 
   useEffect(() => {
-    void useStore.getState().boot();
+    void useStore.getState().boot().then(async () => {
+      await syncCanvaPack();
+      await collectInbox();
+    });
+    const onInbox = () => void collectInbox();
+    window.addEventListener('scrapbookInbox', onInbox);
+    const resume = CapApp.addListener('resume', onInbox);
     void registerAllCustomFonts();
     // Android back button: close panel → leave read mode → back to library.
     const sub = CapApp.addListener('backButton', () => {
@@ -29,6 +37,8 @@ export default function App() {
     return () => {
       void sub.then((h) => h.remove());
       void pause.then((h) => h.remove());
+      void resume.then((h) => h.remove());
+      window.removeEventListener('scrapbookInbox', onInbox);
       document.removeEventListener('visibilitychange', hide);
     };
   }, []);
@@ -37,6 +47,7 @@ export default function App() {
     <>
       {screen === 'library' ? <Library /> : screen === 'overview' ? <JournalOverview /> : <Editor />}
       {toast && <div className="toast">{toast}</div>}
+      {busy && <div className="busy"><div className="busy-card"><span className="spinner" />{busy}</div></div>}
     </>
   );
 }

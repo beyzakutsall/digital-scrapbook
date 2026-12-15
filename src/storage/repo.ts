@@ -97,9 +97,13 @@ export const palettesRepo = {
 export interface Settings {
   stylusOnly: boolean;      // with a pen: fingers only pan/zoom, never draw or move
   recentColors: string[];
+  folders: string[];        // custom asset-inventory folders
+  importedPack: string[];   // Canva pack items already imported
 }
 
+export const DEFAULT_SETTINGS: Settings = { stylusOnly: false, recentColors: [], folders: [], importedPack: [] };
+
 export const settingsRepo = {
-  load: () => readJson<Settings>('settings.json', { stylusOnly: false, recentColors: [] }),
+  load: async () => ({ ...DEFAULT_SETTINGS, ...(await readJson<Partial<Settings>>('settings.json', {})) }),
   save: (s: Settings) => backend.writeText('settings.json', JSON.stringify(s)),
 };

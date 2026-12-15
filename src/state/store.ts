@@ -6,7 +6,7 @@ import { journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } fr
 
 export type Tool = 'select' | 'eyedropper';
 export type Mode = 'edit' | 'play';
-export type Panel = 'none' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector';
+export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector';
 
 export interface View {
   zoom: number;
@@ -31,6 +31,10 @@ interface State {
   past: Journal[];
   future: Journal[];
   toast: string | null;
+  /** Full-screen progress message for long on-device jobs (background removal…). */
+  busy: string | null;
+  /** Bumped whenever the asset inventory changes, so views can reload it. */
+  assetsVersion: number;
   saving: boolean;
   /** Called when the eyedropper picks a colour; null = just set activeColor. */
   eyedropTarget: ((c: string) => void) | null;
@@ -129,11 +133,13 @@ export const useStore = create<State & Actions>((set, get) => {
     panel: 'none',
     view: { zoom: 0.5, x: 0, y: 0, rotation: 0 },
     palettes: [],
-    settings: { stylusOnly: false, recentColors: [] },
+    settings: { stylusOnly: false, recentColors: [], folders: [], importedPack: [] },
     activeColor: '#d98e73',
     past: [],
     future: [],
     toast: null,
+    busy: null,
+    assetsVersion: 0,
     saving: false,
     eyedropTarget: null,
 

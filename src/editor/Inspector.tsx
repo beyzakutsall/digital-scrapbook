@@ -5,6 +5,7 @@ import { FONTS } from '../model/factory';
 import { newSeed } from '../lib/geometry';
 import { importFont, pickFiles, registerAllCustomFonts } from '../lib/assets';
 import { ColorField } from './ColorField';
+import { DEFAULT_STICKER, cutOutLayer, stickerizeLayer } from '../lib/assetOps';
 import { Section, Segmented, Select, Sheet, Slider } from '../ui/controls';
 
 const BLENDS: BlendMode[] = [
@@ -104,8 +105,14 @@ export function Inspector() {
       {l.kind === 'shape' && <ShapeProps l={l} live={live as (p: Partial<ShapeLayer>) => void} />}
       {l.kind === 'image' && (
         <Section title="Sticker">
+          <button className="btn primary" onClick={() => void cutOutLayer(l)}>✂︎ Remove background</button>
+          <div className="row gap">
+            <button className="btn" onClick={() => void cutOutLayer(l, DEFAULT_STICKER)}>Cut out + sticker border</button>
+            <button className="btn subtle" onClick={() => void stickerizeLayer(l, DEFAULT_STICKER)}>Border only</button>
+          </div>
+          <p className="hint">Works offline on the tablet. The first cut-out of a session takes a few seconds to load the model.</p>
           <Slider
-            label="White border" value={l.outline?.width ?? 0} min={0} max={24}
+            label="Quick outline (live)" value={l.outline?.width ?? 0} min={0} max={24}
             onChange={(v) => live({ outline: { width: v, color: l.outline?.color ?? '#ffffff' } } as Partial<Layer>)}
           />
           {(l.outline?.width ?? 0) > 0 && (

@@ -3,6 +3,7 @@ import { useStore, type Panel } from '../state/store';
 import { EditorCanvas } from './EditorCanvas';
 import { Inspector } from './Inspector';
 import { LayersPanel } from './LayersPanel';
+import { AssetsPanel } from './AssetsPanel';
 import { AddPanel, CoverPanel, PagesPanel, PalettesPanel, PaperPanel } from './Panels';
 import { addImagesFromFiles, addImagesFromPicker, pasteFromClipboard } from './imageActions';
 import { Reader } from '../reader/Reader';
@@ -10,6 +11,7 @@ import { Icon } from '../ui/Icon';
 
 const RAIL: { panel: Panel; icon: string; label: string }[] = [
   { panel: 'shapes', icon: 'plus', label: 'Add' },
+  { panel: 'assets', icon: 'sparkle', label: 'Stickers' },
   { panel: 'paper', icon: 'paper', label: 'Paper' },
   { panel: 'layers', icon: 'layers', label: 'Layers' },
   { panel: 'palettes', icon: 'palette', label: 'Colours' },
@@ -136,6 +138,7 @@ export function Editor() {
           </div>
           {panel === 'inspector' && <Inspector />}
           {panel === 'layers' && <LayersPanel />}
+          {panel === 'assets' && <AssetsPanel />}
           {panel === 'paper' && <PaperPanel />}
           {panel === 'shapes' && <AddPanel />}
           {panel === 'palettes' && <PalettesPanel />}

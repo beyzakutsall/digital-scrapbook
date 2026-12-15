@@ -2,6 +2,7 @@ import { useStore } from '../state/store';
 import { imageLayer } from '../model/factory';
 import { importImage, pickFiles } from '../lib/assets';
 import type { AssetMeta } from '../model/types';
+import { bumpAssets } from '../lib/assetOps';
 
 /** Drops an asset onto the current page, sized to a comfortable fraction of it. */
 export function placeAsset(meta: AssetMeta, offset = 0) {
@@ -14,17 +15,18 @@ export function placeAsset(meta: AssetMeta, offset = 0) {
   s.addLayer(l);
 }
 
-export async function addImagesFromFiles(files: File[], source: AssetMeta['source'] = 'local') {
+export async function addImagesFromFiles(files: File[], source: AssetMeta['source'] = 'local', folder = 'Photos') {
   const s = useStore.getState();
   let i = 0;
   for (const f of files) {
     try {
-      const meta = await importImage(f, f.name, source);
+      const meta = await importImage(f, f.name, source, folder);
       placeAsset(meta, i++ * 40);
     } catch (e) {
       s.notify((e as Error).message);
     }
   }
+  bumpAssets();
 }
 
 export async function addImagesFromPicker() {

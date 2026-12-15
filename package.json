@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prebuild": "node scripts/copy-bg-model.mjs",
+    "predev": "node scripts/copy-bg-model.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",
@@ -34,6 +36,7 @@
   "devDependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/cli": "^9.2.0",
+    "@imgly/background-removal-data": "^1.4.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
