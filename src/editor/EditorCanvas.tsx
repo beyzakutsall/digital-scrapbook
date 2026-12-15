@@ -3,6 +3,10 @@ import { useStore, type View } from '../state/store';
 import { canvasW, textLayer, uid } from '../model/factory';
 import type { Layer, Stroke, TextLayer, Transform } from '../model/types';
 import { drawStroke, strokesNear } from '../ink/draw';
+import { cutLayer, tearLayer } from '../lib/scissors';
+import { play } from '../fx/sound';
+import { haptic } from '../fx/haptics';
+import type { ImageLayer } from '../model/types';
 import { clamp, rot } from '../lib/geometry';
 import { sampleColor } from '../lib/eyedrop';
 import { PageView } from '../render/PageView';
@@ -20,7 +24,8 @@ type Gesture =
   | { kind: 'pinch-view'; mid0: Pt; d0: number; a0: number; view0: View; anchor: Pt }
   | { kind: 'pinch-layer'; id: string; mid0: Pt; d0: number; a0: number; t0: Transform; dirty: boolean }
   | { kind: 'ink'; pointerId: number; stroke: Stroke }
-  | { kind: 'erase'; pointerId: number; dirty: boolean };
+  | { kind: 'erase'; pointerId: number; dirty: boolean }
+  | { kind: 'scissor'; pointerId: number; pts: [number, number][]; travel: number; last: Pt };
 
 const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
 const angle = (a: Pt, b: Pt) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
@@ -149,7 +154,7 @@ export function EditorCanvas() {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
     const gs = gesture.current;
-    if (gs.kind !== 'ink') return;
+    if (gs.kind !== 'ink' && gs.kind !== 'scissor') return;
     const st = useStore.getState();
     const v = st.view, j = st.journal!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -157,6 +162,30 @@ export function EditorCanvas() {
     g.rotate((v.rotation * Math.PI) / 180);
     g.scale(v.zoom, v.zoom);
     g.translate(-canvasW(j) / 2, -j.pageH / 2);
+    if (gs.kind === 'scissor') {
+      const tear = st.scissors?.mode === 'tear';
+      const pts = tear && gs.pts.length > 1 ? [gs.pts[0], gs.pts[gs.pts.length - 1]] : gs.pts;
+      g.lineWidth = 3 / v.zoom;
+      g.setLineDash([12 / v.zoom, 8 / v.zoom]);
+      g.strokeStyle = tear ? '#ffffff' : '#2b2b2b';
+      g.shadowColor = 'rgba(0,0,0,.35)';
+      g.shadowBlur = 3;
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+      const [lx, ly] = gs.pts[gs.pts.length - 1];
+      const [px, py] = gs.pts[Math.max(0, gs.pts.length - 4)];
+      g.setLineDash([]);
+      g.save();
+      g.translate(lx, ly);
+      g.rotate(Math.atan2(ly - py, lx - px));
+      g.font = `${44 / v.zoom}px system-ui`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(tear ? '✋' : '✂️', 0, 0);
+      g.restore();
+      return;
+    }
     const pts = predicted.current.length ? [...gs.stroke.pts, ...predicted.current] : gs.stroke.pts;
     drawStroke(g, { ...gs.stroke, pts }, 0, true);
   };
@@ -206,6 +235,14 @@ export function EditorCanvas() {
       return;
     }
     if (pointers.current.size > 2) return;
+
+    if (s.scissors && !(s.settings.stylusOnly && e.pointerType === 'touch')) {
+      const p0 = toPage(e.clientX, e.clientY);
+      gesture.current = { kind: 'scissor', pointerId: e.pointerId, pts: [[p0.x, p0.y]], travel: 0, last: { x: e.clientX, y: e.clientY } };
+      tapInfo.current = null;
+      queueOverlay();
+      return;
+    }
 
     if (s.tool === 'draw' || s.tool === 'erase') {
       const fingersNavigate = e.pointerType === 'touch' && (s.settings.stylusOnly || penSeen.current);
@@ -343,6 +380,20 @@ export function EditorCanvas() {
       eraseAt(g, e.clientX, e.clientY);
       return;
     }
+    if (g.kind === 'scissor' && g.pointerId === e.pointerId) {
+      const q = toPage(e.clientX, e.clientY);
+      g.pts.push([q.x, q.y]);
+      g.travel += Math.hypot(e.clientX - g.last.x, e.clientY - g.last.y);
+      g.last = { x: e.clientX, y: e.clientY };
+      // the blades close every few millimetres: snip… snip…
+      if (g.travel > 46 && s.scissors?.mode === 'cut') {
+        g.travel = 0;
+        play('snip', { pitch: 0.85 + Math.random() * 0.3, volume: 0.6 });
+        haptic('tick');
+      }
+      queueOverlay();
+      return;
+    }
 
     switch (g.kind) {
       case 'pan': {
@@ -445,6 +496,18 @@ export function EditorCanvas() {
     }
     if (g.kind === 'erase') {
       gesture.current = { kind: 'none' };
+      return;
+    }
+    if (g.kind === 'scissor') {
+      gesture.current = { kind: 'none' };
+      queueOverlay();
+      const sc = s.scissors;
+      const l = sc ? s.findLayer(sc.layerId) : null;
+      if (!sc || !l || l.kind !== 'image') return;
+      useStore.setState({ scissors: null });
+      const pts = g.pts;
+      if (sc.mode === 'cut') void cutLayer(l as ImageLayer, pts, sc.blade).catch((err) => s.notify(`Could not cut: ${(err as Error).message}`));
+      else void tearLayer(l as ImageLayer, pts[0], pts[pts.length - 1]).catch((err) => s.notify(`Could not tear: ${(err as Error).message}`));
       return;
     }
     // Lifting one of two fingers: carry on with a one-finger pan rather than jumping.

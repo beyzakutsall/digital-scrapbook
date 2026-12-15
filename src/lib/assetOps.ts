@@ -12,7 +12,7 @@ export const FOLDERS = ['Stickers', 'Cutouts', 'Washi', 'Frames', 'Backgrounds',
 
 export const bumpAssets = () => useStore.setState((s) => ({ assetsVersion: s.assetsVersion + 1 }));
 
-async function saveDerived(from: AssetMeta, blob: Blob, suffix: string, folder: string): Promise<AssetMeta> {
+export async function saveDerived(from: AssetMeta, blob: Blob, suffix: string, folder: string): Promise<AssetMeta> {
   const url = URL.createObjectURL(blob);
   const img = await loadImage(url);
   URL.revokeObjectURL(url);

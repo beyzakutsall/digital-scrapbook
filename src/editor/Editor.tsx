@@ -12,6 +12,8 @@ import { PopupPanel } from './PopupPanel';
 import { PenTray } from './PenTray';
 import { isSpread } from '../model/factory';
 import { Icon } from '../ui/Icon';
+import { Segmented } from '../ui/controls';
+import type { Blade } from '../lib/scissors';
 
 const RAIL: { panel: Panel; icon: string; label: string }[] = [
   { panel: 'shapes', icon: 'plus', label: 'Add' },
@@ -42,6 +44,22 @@ function PathEditBar() {
         onClick={() => useStore.setState({ pathEdit: { ...pe, points: pe.points.slice(0, -1) } })}>Undo point</button>
       <button className="btn subtle" onClick={() => useStore.setState({ pathEdit: null, panel: 'inspector' })}>Cancel</button>
       <button className="btn primary" disabled={pe.points.length < 2} onClick={done}>Done</button>
+    </div>
+  );
+}
+
+function ScissorsBar() {
+  const sc = useStore((s) => s.scissors);
+  if (!sc) return null;
+  const set = (p: Partial<NonNullable<typeof sc>>) => useStore.setState({ scissors: { ...sc, ...p } });
+  return (
+    <div className="selection-bar path-bar">
+      <span className="path-info">{sc.mode === 'cut' ? '✂︎ Draw around the part you want to keep' : 'Draw a line across the picture to tear it'}</span>
+      {sc.mode === 'cut' && (
+        <Segmented<Blade> value={sc.blade} onChange={(b) => set({ blade: b })}
+          options={[{ value: 'straight', label: 'Straight' }, { value: 'pinking', label: 'Pinking' }, { value: 'wavy', label: 'Wavy' }, { value: 'deckle', label: 'Deckle' }]} />
+      )}
+      <button className="btn subtle" onClick={() => useStore.setState({ scissors: null })}>Cancel</button>
     </div>
   );
 }
@@ -82,6 +100,7 @@ export function Editor() {
   const saving = useStore((s) => s.saving);
   const tool = useStore((s) => s.tool);
   const pathEditing = useStore((s) => !!s.pathEdit);
+  const scissoring = useStore((s) => !!s.scissors);
   const stylusOnly = useStore((s) => s.settings.stylusOnly);
   const s = useStore.getState();
 
@@ -171,8 +190,9 @@ export function Editor() {
           <div className="canvas-wrap">
             <EditorCanvas />
             {(tool === 'draw' || tool === 'erase') && <PenTray />}
-            {!pathEditing && tool !== 'draw' && tool !== 'erase' && <SelectionBar />}
+            {!pathEditing && !scissoring && tool !== 'draw' && tool !== 'erase' && <SelectionBar />}
             <PathEditBar />
+            <ScissorsBar />
           </div>
           {panel === 'inspector' && <Inspector />}
           {panel === 'layers' && <LayersPanel />}

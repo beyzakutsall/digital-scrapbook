@@ -3,6 +3,7 @@ import { canvasW, cloneLayer, groupLayer, inkLayer, isSpread, newJournal, newPag
 import { toSpreadCopy } from '../model/migrate';
 import type { InkLayer, Journal, JournalSummary, Layer, Page, Palette, Stroke } from '../model/types';
 import { rot } from '../lib/geometry';
+import type { Blade } from '../lib/scissors';
 import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, type Settings } from '../storage/repo';
 
 export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase' | 'text';
@@ -43,6 +44,8 @@ interface State {
   pathEdit: { layerId: string; behaviorId: string; points: [number, number][] } | null;
   /** Text box being typed into right on the page. */
   editingText: string | null;
+  /** Scissors / tearing a picture: the next stroke on the page is the cut. */
+  scissors: { layerId: string; mode: 'cut' | 'tear'; blade: Blade } | null;
 }
 
 interface Actions {
@@ -155,6 +158,7 @@ export const useStore = create<State & Actions>((set, get) => {
     eyedropTarget: null,
     pathEdit: null,
     editingText: null,
+    scissors: null,
 
     boot() {
       bootPromise ??= (async () => {

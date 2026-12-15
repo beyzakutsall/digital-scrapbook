@@ -146,6 +146,10 @@ export function Inspector() {
             <button className="btn subtle" onClick={() => void stickerizeLayer(l, DEFAULT_STICKER)}>Border only</button>
           </div>
           <p className="hint">Works offline on the tablet. The first cut-out of a session takes a few seconds to load the model.</p>
+          <div className="row gap">
+            <button className="btn" onClick={() => useStore.setState({ scissors: { layerId: l.id, mode: 'cut', blade: 'straight' }, panel: 'none' })}>✂︎ Scissors</button>
+            <button className="btn" onClick={() => useStore.setState({ scissors: { layerId: l.id, mode: 'tear', blade: 'straight' }, panel: 'none' })}>Tear in two</button>
+          </div>
           <Slider
             label="Quick outline (live)" value={l.outline?.width ?? 0} min={0} max={24}
             onChange={(v) => live({ outline: { width: v, color: l.outline?.color ?? '#ffffff' } } as Partial<Layer>)}

@@ -419,3 +419,6 @@ textarea.text-edit { font-size: 22px; resize: vertical; }
 .font-item small { font-size: 11px; color: var(--ink-2); }
 .neon-text span { animation: neon-flicker 6s infinite; }
 @keyframes neon-flicker { 0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; } 20%, 24%, 55% { opacity: .55; } }
+.fastener-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fastener-chip { aspect-ratio: 1; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 8px; overflow: hidden; }
+.fastener-chip img { width: 100%; height: 100%; object-fit: contain; display: block; }

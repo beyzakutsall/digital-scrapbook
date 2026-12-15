@@ -13,7 +13,28 @@ import { usePaperUrl } from '../render/PageView';
 import { CoverView } from '../render/CoverView';
 import { ShapeView } from '../render/ShapeView';
 import { listModules } from '../engine';
-import type { ModuleLayer } from '../model/types';
+import type { AssetMeta, ModuleLayer } from '../model/types';
+import { FASTENERS } from '../showcase/fasteners';
+import { imageLayer } from '../model/factory';
+import { assetsRepo } from '../storage/repo';
+import { bumpAssets } from '../lib/assetOps';
+import { play } from '../fx/sound';
+import { haptic } from '../fx/haptics';
+
+async function addFastener(key: string, x: number, y: number) {
+  const f = FASTENERS[key];
+  const id = `fx-${key}`;
+  if (!(await assetsRepo.get(id))) {
+    const meta: AssetMeta = { id, name: f.name, mime: 'image/svg+xml', kind: 'image', w: f.w, h: f.h, folder: 'Stickers', tags: ['fastener'], source: 'generated', createdAt: Date.now() };
+    await assetsRepo.put(meta, new Blob([f.svg], { type: 'image/svg+xml' }));
+    bumpAssets();
+  }
+  const l = imageLayer(id, f.name, f.w, f.h, x, y);
+  l.t.rotation = (Math.random() - 0.5) * 30;
+  useStore.getState().addLayer(l);
+  play(f.sound);
+  haptic(f.sound === 'staple' ? 'heavy' : 'medium');
+}
 
 function PaperSwatch({ p, on, onClick, label }: { p: PaperSpec; on: boolean; onClick: () => void; label: string }) {
   const url = usePaperUrl(p);
@@ -92,6 +113,15 @@ export function AddPanel() {
             <button key={f.family} className="font-chip" style={{ fontFamily: `'${f.family}'` }}
               onClick={() => s.addLayer(textLayer(cx + jitter(), cy + jitter(), 'Dear diary…', f.family))}>
               Hello
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Fasteners">
+        <div className="fastener-grid">
+          {Object.entries(FASTENERS).map(([k, f]) => (
+            <button key={k} className="fastener-chip" title={f.name} onClick={() => void addFastener(k, cx + jitter(), cy + jitter())}>
+              <img src={`data:image/svg+xml;utf8,${encodeURIComponent(f.svg)}`} alt={f.name} draggable={false} />
             </button>
           ))}
         </div>
