@@ -24,6 +24,10 @@ export async function collectInbox() {
   try {
     const files = await backend.list('inbox');
     let n = 0;
+    const folderFor = (f: string, fallback = 'Shared') => {
+      const tag = f.split('~')[0];
+      return tag === 'canva' ? 'Canva' : tag === 'pinterest' ? 'Pinterest' : fallback;
+    };
     for (const f of files) {
       if (f.endsWith('.link')) {
         // a shared link (e.g. a Pinterest pin): fetch the image behind it
@@ -32,7 +36,7 @@ export async function collectInbox() {
         if (text) {
           useStore.setState({ busy: 'Fetching the shared pin…' });
           try {
-            await importFromLink(text, /pin\.it|pinterest\./i.test(text) ? 'Pinterest' : 'Shared');
+            await importFromLink(text, /pin\.it|pinterest\./i.test(text) ? 'Pinterest' : folderFor(f));
             n++;
           } catch (e) {
             useStore.getState().notify(`Couldn’t import that link: ${(e as Error).message}`);
@@ -45,8 +49,9 @@ export async function collectInbox() {
       const blob = await backend.readBlob(`inbox/${f}`, mimeOf(f));
       if (blob) {
         try {
-          const nice = f.replace(/^\d+_\d+_/, '');
-          await importImage(new Blob([blob], { type: mimeOf(f) }), nice, 'local', 'Shared');
+          const nice = f.replace(/^[a-z]+~/, '').replace(/^\d+_\d+_/, '');
+          const folder = folderFor(f);
+          await importImage(new Blob([blob], { type: mimeOf(f) }), nice, folder === 'Canva' ? 'canva' : 'local', folder);
           n++;
         } catch { /* unreadable format (e.g. HEIC on older WebViews) */ }
       }
@@ -54,7 +59,7 @@ export async function collectInbox() {
     }
     if (n) {
       bumpAssets();
-      useStore.getState().notify(`${n} shared image${n > 1 ? 's' : ''} added to Stickers → Shared`);
+      useStore.getState().notify(`${n} shared image${n > 1 ? 's' : ''} added to your inventory`);
     }
   } finally {
     checking = false;

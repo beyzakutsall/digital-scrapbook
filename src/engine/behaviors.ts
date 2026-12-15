@@ -236,8 +236,9 @@ registerBehavior({
     { key: 'hinge', label: 'Hinge side', kind: 'select', options: ['top', 'left', 'right', 'bottom'].map((v) => ({ value: v, label: v })) },
     { key: 'angle', label: 'Open angle', kind: 'number', min: 30, max: 180, step: 5 },
     { key: 'channel', label: 'Also drive channel', kind: 'channel' },
+    { key: 'backColor', label: 'Back of the paper', kind: 'color' },
   ],
-  defaults: { hinge: 'left', angle: 160, channel: '' },
+  defaults: { hinge: 'left', angle: 160, channel: '', backColor: '#f3e9d7' },
   attach({ rt, h, params }) {
     const hinge = str(params.hinge, 'left');
     const maxA = num(params.angle, 160);
@@ -246,7 +247,19 @@ registerBehavior({
     let drag: { x: number; y: number; v0: number; moved: boolean } | null = null;
     const size = hinge === 'left' || hinge === 'right' ? h.layer.w * h.worldScale : h.layer.h * h.worldScale;
     const sign = hinge === 'left' || hinge === 'top' ? 1 : -1;
+    // Paper has two sides: hide the front when it faces away and show a plain back.
+    const front = h.anim.firstElementChild as HTMLElement | null;
+    if (front) front.style.backfaceVisibility = 'hidden';
+    const back = document.createElement('div');
+    const flipAxis = hinge === 'left' || hinge === 'right' ? 'rotateY(180deg)' : 'rotateX(180deg)';
+    Object.assign(back.style, {
+      position: 'absolute', inset: '0', borderRadius: '10px', backfaceVisibility: 'hidden', transform: flipAxis,
+      background: str(params.backColor, '#f3e9d7'),
+      boxShadow: 'inset 0 0 30px rgba(120,90,50,.25)',
+    });
+    h.anim.appendChild(back);
     return {
+      destroy() { back.remove(); if (front) front.style.backfaceVisibility = ''; },
       interactive: true,
       down(p) {
         drag = { x: p.x, y: p.y, v0: s.target, moved: false };
@@ -272,7 +285,10 @@ registerBehavior({
         if (hinge === 'right') { st.origin = '100% 50%'; st.ry += a; }
         if (hinge === 'top') { st.origin = '50% 0%'; st.rx += a; }
         if (hinge === 'bottom') { st.origin = '50% 100%'; st.rx -= a; }
-        st.brightness *= 1 - Math.sin((a * Math.PI) / 180) * 0.25;
+        // shade the paper directly (a filter on the animated node would flatten the 3D)
+        const shade = 1 - Math.sin((a * Math.PI) / 180) * 0.25;
+        if (front) front.style.filter = shade < 0.999 ? `brightness(${shade.toFixed(3)})` : '';
+        back.style.filter = `brightness(${(0.8 + 0.2 * (a / 180)).toFixed(3)})`;
         st.tz += Math.sin((a * Math.PI) / 180) * 30;
         ch?.set(s.value, true);
       },

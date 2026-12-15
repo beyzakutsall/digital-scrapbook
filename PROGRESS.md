@@ -12,3 +12,6 @@
 | Pre-loaded Showcase journal | ✅ |
 | Editor UI for behaviours / modules / path drawing, voice memo recording | ✅ |
 | Pinterest: Share → Scrapbook or paste a pin link (native HTTP, no login) | ✅ |
+| Flaps show a real paper back side; shared items filed by source app (Canva / Pinterest) | ✅ |
+| SVG / audio assets served as blob URLs on device (correct MIME) | ✅ |
+| MORNING_REPORT.md | ✅ |

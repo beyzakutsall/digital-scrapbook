@@ -38,13 +38,19 @@ public class MainActivity extends BridgeActivity {
         String action = intent.getAction();
         String type = intent.getType();
         if (type == null) return;
+        // Which app shared it? Used to file Canva / Pinterest items in their own folders.
+        String from = "";
+        try {
+            if (getReferrer() != null && getReferrer().getHost() != null) from = getReferrer().getHost().toLowerCase();
+        } catch (Exception ignored) { }
+        String tag = from.contains("canva") ? "canva" : from.contains("pinterest") ? "pinterest" : "shared";
         if (Intent.ACTION_SEND.equals(action) && type.startsWith("text/")) {
             // Shared links (Pinterest pins, web pages): the web layer fetches the image.
             String text = intent.getStringExtra(Intent.EXTRA_TEXT);
             if (text == null || !text.contains("http")) return;
             File inbox = new File(getFilesDir(), "scrapbook/inbox");
             inbox.mkdirs();
-            try (OutputStream out = new FileOutputStream(new File(inbox, System.currentTimeMillis() + ".link"))) {
+            try (OutputStream out = new FileOutputStream(new File(inbox, tag + "~" + System.currentTimeMillis() + ".link"))) {
                 out.write(text.getBytes("UTF-8"));
             } catch (Exception ignored) { }
             if (getBridge() != null) getBridge().triggerWindowJSEvent("scrapbookInbox");
@@ -68,7 +74,7 @@ public class MainActivity extends BridgeActivity {
         for (Uri u : uris) {
             String name = displayName(u);
             if (name == null) name = "shared-" + stamp + "-" + i + ".png";
-            name = stamp + "_" + (i++) + "_" + name.replaceAll("[^A-Za-z0-9._ -]", "_");
+            name = tag + "~" + stamp + "_" + (i++) + "_" + name.replaceAll("[^A-Za-z0-9._ -]", "_");
             try (InputStream in = getContentResolver().openInputStream(u);
                  OutputStream out = new FileOutputStream(new File(inbox, name))) {
                 if (in == null) continue;

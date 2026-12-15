@@ -73,7 +73,21 @@ class NativeBackend implements Backend {
     });
   }
 
-  async urlFor(path: string) {
+  private blobUrls = new Map<string, string>();
+
+  async urlFor(path: string, mime: string) {
+    // Files are stored without an extension, so the local web server can't tell
+    // their type. Raster images are sniffed fine; SVG, audio and fonts are not,
+    // so those are handed to the page as in-memory blob URLs instead.
+    if (!/^image\/(png|jpe?g|webp|gif)$/.test(mime)) {
+      const hit = this.blobUrls.get(path);
+      if (hit) return hit;
+      const b = await this.readBlob(path, mime);
+      if (!b) return null;
+      const url = URL.createObjectURL(new Blob([b], { type: mime }));
+      this.blobUrls.set(path, url);
+      return url;
+    }
     try {
       const { uri } = await Filesystem.getUri({ path: this.p(path), directory: Directory.Data });
       return Capacitor.convertFileSrc(uri);

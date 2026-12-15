@@ -95,6 +95,13 @@ function ParamField({ layer, spec, p }: { layer: Layer; spec: BehaviorSpec; p: P
         </label>
       );
     }
+    case 'color':
+      return (
+        <label className="field">
+          <span className="field-label">{p.label}</span>
+          <input type="color" value={/^#[0-9a-f]{6}$/i.test(String(value)) ? String(value) : '#f3e9d7'} onChange={(e) => set(e.target.value)} />
+        </label>
+      );
     case 'path': {
       const pts = (value as [number, number][]) ?? [];
       return (
