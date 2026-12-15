@@ -48,10 +48,15 @@ interface LayerBase {
   behaviors?: BehaviorSpec[];
 }
 
+export type PhotoFilter = 'none' | 'vintage' | 'faded' | 'bw' | 'warm' | 'cool' | 'film' | 'dreamy';
+export type PhotoFrame = 'none' | 'polaroid' | 'instax' | 'film' | 'border';
+
 export interface ImageLayer extends LayerBase {
   kind: 'image';
   assetId: string;
   outline?: { width: number; color: string }; // die-cut sticker border
+  filter?: PhotoFilter;
+  frame?: PhotoFrame;
 }
 
 export interface TextLayer extends LayerBase {
@@ -236,6 +241,6 @@ export interface AssetMeta {
   h?: number;
   folder?: string;
   tags?: string[];
-  source?: 'local' | 'canva' | 'camera' | 'clipboard' | 'generated';
+  source?: 'local' | 'canva' | 'camera' | 'clipboard' | 'generated' | 'museum' | 'pinterest';
   createdAt: number;
 }

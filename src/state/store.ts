@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, 
 
 export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase' | 'text';
 export type Mode = 'edit' | 'play';
-export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector' | 'popups';
+export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector' | 'popups' | 'import';
 
 export interface View {
   zoom: number;

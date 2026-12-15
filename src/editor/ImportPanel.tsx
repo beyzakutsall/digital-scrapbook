@@ -1,0 +1,191 @@
+// Everything that brings pictures in: the tablet's gallery and camera, files,
+// Pinterest, public-domain museum art, and Canva (only the designs you pick).
+
+import { useEffect, useState } from 'react';
+import { InAppBrowser } from '@capacitor/inappbrowser';
+import { useStore } from '../state/store';
+import { Section, Sheet } from '../ui/controls';
+import { Icon } from '../ui/Icon';
+import { addImagesFromFiles, placeAsset } from './imageActions';
+import { pickFromGallery, takePhoto } from '../lib/gallery';
+import { pickFiles, importImage } from '../lib/assets';
+import { importFromLink, getBlob } from '../lib/linkImport';
+import { searchMet, type Artwork } from '../lib/met';
+import { canvaSignIn, canvaSignOut, canvaSignedIn, exportDesign, listDesigns, type CanvaDesign } from '../lib/canva';
+import { bumpAssets } from '../lib/assetOps';
+import { isNative } from '../storage/backend';
+import { play } from '../fx/sound';
+
+async function busy<T>(msg: string, fn: () => Promise<T>): Promise<T | null> {
+  useStore.setState({ busy: msg });
+  try {
+    return await fn();
+  } catch (e) {
+    const m = (e as Error).message;
+    if (!/cancel/i.test(m)) useStore.getState().notify(m);
+    return null;
+  } finally {
+    useStore.setState({ busy: null });
+  }
+}
+
+function MetSearch() {
+  const [q, setQ] = useState('botanical flowers');
+  const [items, setItems] = useState<Artwork[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const search = async () => {
+    setLoading(true);
+    try {
+      setItems((await searchMet(q)).items);
+    } catch (e) {
+      useStore.getState().notify(`Museum search failed: ${(e as Error).message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <>
+      <form className="row gap" onSubmit={(e) => { e.preventDefault(); void search(); }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="roses, butterflies, botanical, vintage map…" />
+        <button className="btn" type="submit" disabled={loading}>{loading ? '…' : 'Search'}</button>
+      </form>
+      {items && (
+        items.length ? (
+          <div className="pick-grid photos">
+            {items.map((a) => (
+              <button key={a.id} className="pick-tile" title={`${a.title} — ${a.artist || 'unknown'} ${a.date}`}
+                onClick={() => void busy('Bringing it in…', async () => {
+                  const blob = await getBlob(a.full);
+                  const meta = await importImage(blob, a.title.slice(0, 60), 'museum', 'Museum');
+                  bumpAssets();
+                  placeAsset(meta);
+                  play('place');
+                })}>
+                <img src={a.thumb} alt="" loading="lazy" draggable={false} />
+              </button>
+            ))}
+          </div>
+        ) : <p className="muted small">Nothing public-domain found — try other words.</p>
+      )}
+      <p className="hint">Open Access works from The Met (CC0, free to use).</p>
+    </>
+  );
+}
+
+function CanvaPicker() {
+  const proxy = useStore((s) => s.settings.canvaProxy);
+  const [signed, setSigned] = useState(canvaSignedIn());
+  const [q, setQ] = useState('');
+  const [items, setItems] = useState<CanvaDesign[] | null>(null);
+  const [next, setNext] = useState<string | undefined>();
+  const s = useStore.getState();
+  const load = async (more = false) => {
+    const r = await busy('Looking in your Canva…', () => listDesigns(q, more ? next : undefined));
+    if (r) {
+      setItems((cur) => (more && cur ? [...cur, ...r.items] : r.items));
+      setNext(r.next);
+    }
+  };
+  useEffect(() => { if (signed && proxy) void load(); }, [signed, proxy]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!proxy) {
+    return (
+      <>
+        <p className="muted small">The Canva picker needs a one-time setup (a private Canva integration and a tiny helper). Until then, share designs from the Canva app → Scrapbook.</p>
+        <input placeholder="Canva helper address (https://…)" defaultValue="" onBlur={(e) => e.target.value.trim() && s.updateSettings({ canvaProxy: e.target.value.trim() })} />
+      </>
+    );
+  }
+  if (!signed) {
+    return <button className="btn" onClick={() => void busy('Waiting for Canva…', async () => { await canvaSignIn(); setSigned(true); })}>Sign in to Canva</button>;
+  }
+  return (
+    <>
+      <form className="row gap" onSubmit={(e) => { e.preventDefault(); void load(); }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your designs" />
+        <button className="btn" type="submit">Search</button>
+      </form>
+      {items && (
+        <div className="pick-grid photos">
+          {items.map((d) => (
+            <button key={d.id} className="pick-tile" title={d.title} onClick={() => void busy(`Exporting “${d.title}”…`, async () => {
+              const urls = await exportDesign(d.id);
+              let i = 0;
+              for (const u of urls) {
+                const blob = await getBlob(u);
+                const meta = await importImage(blob, urls.length > 1 ? `${d.title} (${i + 1})` : d.title, 'canva', 'Canva');
+                placeAsset(meta, i++ * 40);
+              }
+              bumpAssets();
+              play('place');
+            })}>
+              {d.thumb ? <img src={d.thumb} alt="" loading="lazy" draggable={false} /> : <small>{d.title}</small>}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row gap">
+        {next && <button className="btn subtle" onClick={() => void load(true)}>More</button>}
+        <button className="btn subtle" onClick={() => { canvaSignOut(); setSigned(false); setItems(null); }}>Sign out</button>
+      </div>
+    </>
+  );
+}
+
+export function ImportPanel() {
+  const s = useStore.getState();
+  const [pin, setPin] = useState('');
+  const [pinQ, setPinQ] = useState('');
+  const bring = (fn: () => Promise<File[]>, folder = 'Photos') => void busy('Bringing your photos in…', async () => {
+    const files = await fn();
+    if (files.length) {
+      await addImagesFromFiles(files, 'local', folder);
+      play('place');
+    }
+  });
+  return (
+    <Sheet title="Add pictures" onClose={() => s.setPanel('import')}>
+      <div className="import-big">
+        <button onClick={() => bring(pickFromGallery)}><Icon name="image" size={30} /><span>Gallery</span><small>pick many</small></button>
+        <button onClick={() => bring(takePhoto)}><Icon name="camera" size={30} /><span>Camera</span><small>take a photo</small></button>
+        <button onClick={() => bring(() => pickFiles('image/*'))}><Icon name="upload" size={30} /><span>Files</span><small>PNG, JPG, SVG</small></button>
+      </div>
+
+      <Section title="Pinterest">
+        <form className="row gap" onSubmit={(e) => {
+          e.preventDefault();
+          const url = `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(pinQ || 'scrapbook ephemera')}`;
+          if (isNative) void InAppBrowser.openInExternalBrowser({ url });
+          else window.open(url, '_blank');
+        }}>
+          <input value={pinQ} onChange={(e) => setPinQ(e.target.value)} placeholder="Search Pinterest for…" />
+          <button className="btn" type="submit">Open</button>
+        </form>
+        <p className="hint">On a pin: Share → Scrapbook and it lands in your inventory (Pinterest folder). Or copy its link:</p>
+        <form className="row gap" onSubmit={(e) => {
+          e.preventDefault();
+          if (!pin.trim()) return;
+          void busy('Fetching the pin…', async () => {
+            const m = await importFromLink(pin.trim());
+            placeAsset(m);
+            setPin('');
+          });
+        }}>
+          <input value={pin} onChange={(e) => setPin(e.target.value)} placeholder="Paste a pin link" />
+          <button type="button" className="btn subtle" onClick={async () => {
+            try { setPin(await navigator.clipboard.readText()); } catch { s.notify('Long-press the box → Paste'); }
+          }}>Paste</button>
+          <button className="btn" type="submit">Add</button>
+        </form>
+      </Section>
+
+      <Section title="Canva — only what you pick">
+        <CanvaPicker />
+      </Section>
+
+      <Section title="Museum art (public domain)">
+        <MetSearch />
+      </Section>
+    </Sheet>
+  );
+}

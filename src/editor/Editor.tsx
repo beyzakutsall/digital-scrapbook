@@ -5,11 +5,12 @@ import { Inspector } from './Inspector';
 import { LayersPanel } from './LayersPanel';
 import { AssetsPanel } from './AssetsPanel';
 import { AddPanel, CoverPanel, PagesPanel, PalettesPanel, PaperPanel } from './Panels';
-import { addImagesFromFiles, addImagesFromPicker, pasteFromClipboard } from './imageActions';
+import { addImagesFromFiles, pasteFromClipboard } from './imageActions';
 import { Reader } from '../reader/Reader';
 import { BookReader } from '../book/BookReader';
 import { PopupPanel } from './PopupPanel';
 import { PenTray } from './PenTray';
+import { ImportPanel } from './ImportPanel';
 import { isSpread } from '../model/factory';
 import { Icon } from '../ui/Icon';
 import { Segmented } from '../ui/controls';
@@ -184,7 +185,7 @@ export function Editor() {
               onClick={() => { if (tool === 'text') s.setTool('select'); else { s.select([]); s.setTool('text'); s.notify('Tap the page where the words should go'); } }}>
               <Icon name="font" /><small>Text</small>
             </button>
-            <button className="rail-btn" onClick={() => void addImagesFromPicker()}><Icon name="image" /><small>Photo</small></button>
+            <button className={`rail-btn ${panel === 'import' ? 'on' : ''}`} onClick={() => s.setPanel('import')}><Icon name="image" /><small>Photos</small></button>
             <button className="rail-btn" onClick={() => void pasteFromClipboard()}><Icon name="copy" /><small>Paste</small></button>
           </nav>
           <div className="canvas-wrap">
@@ -203,6 +204,7 @@ export function Editor() {
           {panel === 'pages' && <PagesPanel />}
           {panel === 'cover' && <CoverPanel />}
           {panel === 'popups' && <PopupPanel />}
+          {panel === 'import' && <ImportPanel />}
         </div>
       ) : isSpread(journal) ? (
         <BookReader />

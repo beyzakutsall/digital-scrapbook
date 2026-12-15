@@ -20,7 +20,7 @@ async function getText(url: string): Promise<{ text: string; url: string; type: 
   return { text: await r.text(), url: r.url, type: r.headers.get('content-type') ?? '' };
 }
 
-async function getBlob(url: string): Promise<Blob> {
+export async function getBlob(url: string): Promise<Blob> {
   if (isNative) {
     const r = await CapacitorHttp.get({ url, headers: { 'User-Agent': UA }, responseType: 'blob' });
     if (r.status >= 400) throw new Error(`HTTP ${r.status}`);

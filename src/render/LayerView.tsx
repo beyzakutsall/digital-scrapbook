@@ -18,10 +18,37 @@ export function layerTransform(l: Layer) {
   return `translate(${x - l.w / 2}px, ${y - l.h / 2}px) rotate(${rotation}deg) scale(${flipX ? -scale : scale}, ${scale})`;
 }
 
+export const PHOTO_FILTERS: Record<string, string> = {
+  vintage: 'sepia(.38) contrast(1.06) saturate(.85) brightness(1.04)',
+  faded: 'contrast(.82) brightness(1.1) saturate(.75)',
+  bw: 'grayscale(1) contrast(1.12)',
+  warm: 'sepia(.2) saturate(1.25) hue-rotate(-8deg)',
+  cool: 'saturate(.9) hue-rotate(12deg) brightness(1.03)',
+  film: 'contrast(1.16) saturate(1.28)',
+  dreamy: 'brightness(1.08) saturate(1.12) blur(0.6px)',
+};
+
 function ImageContent({ l }: { l: ImageLayer }) {
   const url = useAssetUrl(l.assetId);
   if (!url) return <div className="img-loading" />;
-  return <img src={url} alt="" draggable={false} style={{ width: '100%', height: '100%', display: 'block', objectFit: 'fill' }} />;
+  const filter = l.filter && l.filter !== 'none' ? PHOTO_FILTERS[l.filter] : undefined;
+  const img = <img src={url} alt="" draggable={false} style={{ width: '100%', height: '100%', display: 'block', objectFit: l.frame && l.frame !== 'none' ? 'cover' : 'fill', filter }} />;
+  if (!l.frame || l.frame === 'none') return img;
+  const m = Math.min(l.w, l.h);
+  const pad = l.frame === 'polaroid' ? [m * 0.06, m * 0.06, m * 0.22, m * 0.06]
+    : l.frame === 'instax' ? [m * 0.07, m * 0.07, m * 0.2, m * 0.07]
+      : l.frame === 'film' ? [m * 0.13, m * 0.03, m * 0.13, m * 0.03] : [m * 0.04, m * 0.04, m * 0.04, m * 0.04];
+  const film = l.frame === 'film';
+  return (
+    <div style={{
+      width: '100%', height: '100%', boxSizing: 'border-box', padding: pad.map((v) => `${v}px`).join(' '),
+      background: film ? `radial-gradient(circle, #f4f1ea 0 ${m * 0.022}px, transparent ${m * 0.024}px) 0 ${m * 0.03}px / ${m * 0.09}px ${l.h - m * 0.06}px repeat-x, #161616`
+        : 'linear-gradient(135deg, #ffffff, #f4f1ea)',
+      boxShadow: '0 1px 2px rgba(0,0,0,.18)',
+    }}>
+      {img}
+    </div>
+  );
 }
 
 function ModuleContent({ l, env }: { l: ModuleLayer; env: RenderEnv }) {

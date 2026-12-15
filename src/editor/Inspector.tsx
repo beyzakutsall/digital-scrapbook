@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
-import type { BlendMode, Layer, MaskShape, ShapeLayer, TextLayer } from '../model/types';
+import type { BlendMode, ImageLayer, Layer, MaskShape, PhotoFilter, PhotoFrame, ShapeLayer, TextLayer } from '../model/types';
 import { FONTS, dropPoint, type FontCat } from '../model/factory';
 import { LOOKS } from '../render/textLooks';
 import { newSeed } from '../lib/geometry';
@@ -138,6 +138,29 @@ export function Inspector() {
     <Sheet title={l.name} onClose={close}>
       {l.kind === 'text' && <TextProps l={l} live={live as (p: Partial<TextLayer>) => void} />}
       {l.kind === 'shape' && <ShapeProps l={l} live={live as (p: Partial<ShapeLayer>) => void} />}
+      {l.kind === 'image' && (
+        <Section title="Photo look">
+          <div className="look-grid">
+            {(['none', 'vintage', 'faded', 'bw', 'warm', 'cool', 'film', 'dreamy'] as PhotoFilter[]).map((f) => (
+              <button key={f} className={`look-chip ${(l.filter ?? 'none') === f ? 'on' : ''}`} onClick={() => up({ filter: f } as Partial<ImageLayer>)}>
+                {f === 'none' ? 'Original' : f === 'bw' ? 'B & W' : f[0].toUpperCase() + f.slice(1)}
+              </button>
+            ))}
+          </div>
+          <div className="look-grid">
+            {(['none', 'polaroid', 'instax', 'film', 'border'] as PhotoFrame[]).map((f) => (
+              <button key={f} className={`look-chip ${(l.frame ?? 'none') === f ? 'on' : ''}`} onClick={() => {
+                const cur = l.frame ?? 'none';
+                // a polaroid is taller than the photo: grow the box once when framing
+                const grow = cur === 'none' && (f === 'polaroid' || f === 'instax') ? 1.16 : cur !== 'none' && f === 'none' && (cur === 'polaroid' || cur === 'instax') ? 1 / 1.16 : 1;
+                up({ frame: f, h: l.h * grow } as Partial<ImageLayer>);
+              }}>
+                {f === 'none' ? 'No frame' : f === 'border' ? 'White border' : f[0].toUpperCase() + f.slice(1)}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
       {l.kind === 'image' && (
         <Section title="Sticker">
           <button className="btn primary" onClick={() => void cutOutLayer(l)}>✂︎ Remove background</button>
