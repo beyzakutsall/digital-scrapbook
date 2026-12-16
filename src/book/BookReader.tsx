@@ -38,7 +38,7 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 
 /** A satin ribbon bookmark with a little charm, hanging from the spine. Tap the charm. */
 /** Ring binding: punched holes along both inner edges and metal rings arching over the gutter. */
-function RingBinding({ H, W }: { H: number; W: number }) {
+function RingBinding({ H, W, holesOnly }: { H: number; W: number; holesOnly?: boolean }) {
   const n = Math.max(4, Math.round(H / 105));
   const gap = H / n;
   const dx = Math.max(14, W * 0.045), r = Math.max(4, W * 0.011), lift = dx * 0.55;
@@ -60,9 +60,13 @@ function RingBinding({ H, W }: { H: number; W: number }) {
           <g key={i}>
             <ellipse cx={cx - dx} cy={y} rx={r} ry={r * 0.9} fill="#2b2420" opacity={0.78} />
             <ellipse cx={cx + dx} cy={y} rx={r} ry={r * 0.9} fill="#2b2420" opacity={0.78} />
-            <path d={arc} fill="none" stroke="rgba(30,20,10,.28)" strokeWidth={r * 0.9} strokeLinecap="round" transform={`translate(${r * 0.4} ${r * 0.9})`} />
-            <path d={arc} fill="none" stroke="url(#ring-metal)" strokeWidth={r * 0.8} strokeLinecap="round" />
-            <path d={arc} fill="none" stroke="#fff" strokeOpacity={0.55} strokeWidth={r * 0.18} strokeLinecap="round" transform={`translate(0 ${-r * 0.2})`} />
+            {!holesOnly && (
+              <>
+                <path d={arc} fill="none" stroke="rgba(30,20,10,.28)" strokeWidth={r * 0.9} strokeLinecap="round" transform={`translate(${r * 0.4} ${r * 0.9})`} />
+                <path d={arc} fill="none" stroke="url(#ring-metal)" strokeWidth={r * 0.8} strokeLinecap="round" />
+                <path d={arc} fill="none" stroke="#fff" strokeOpacity={0.55} strokeWidth={r * 0.18} strokeLinecap="round" transform={`translate(0 ${-r * 0.2})`} />
+              </>
+            )}
           </g>
         );
       })}
@@ -210,9 +214,10 @@ export function BookReader() {
     const st = stage.current;
     if (!st || !size.w) return;
     st.resize(size.w, size.h, W, H, k);
+    st.setRings(journal.binding === 'rings');
     if (!flip.current) st.showResting(popupsAt(posRef.current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size.w, size.h, W, H, k, quality]);
+  }, [size.w, size.h, W, H, k, quality, journal.binding]);
 
   // pop-ups of the open spread (also when the page content changes)
   useEffect(() => {
@@ -517,7 +522,7 @@ export function BookReader() {
               <div style={{ transform: `scale(${k})`, transformOrigin: '0 0', width: journal.pageW * 2, height: journal.pageH, position: 'relative' }}>
                 <PageView page={spread} w={journal.pageW * 2} h={journal.pageH} env={env} clip holes={holes} />
               </div>
-              {journal.binding === 'rings' ? <RingBinding H={H} W={W} /> : (
+              {journal.binding === 'rings' ? <RingBinding H={H} W={W} holesOnly /> : (
                 <>
                   <div className="bk-stitch" style={{ height: H }} />
                   <Ribbon H={H} color={ribbonColor} tilt={tiltFn} />

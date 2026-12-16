@@ -1,7 +1,8 @@
-// Pop-ups standing in the gutter of a spread: add a folded-page vase with a bouquet,
-// a standing card or a tunnel, arrange the pieces and preview how it opens.
+// Pop-ups standing in the gutter of a spread: a folded-page vase with a bouquet, standing
+// cards, a tunnel, a box pleat, a shadow box or an accordion tunnel. Shapes and timing are
+// set here; pieces are placed by hand in the 3D view on the main canvas.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../state/store';
 import type { AssetMeta, Popup, PopupPiece, WindowCut } from '../model/types';
 import { uid } from '../model/factory';
@@ -9,8 +10,6 @@ import { assetsRepo } from '../storage/repo';
 import { useAssetUrl } from '../lib/assets';
 import { Section, Segmented, Sheet, Slider } from '../ui/controls';
 import { Icon } from '../ui/Icon';
-import { BookStage } from '../book/BookStage';
-import { AssetTextures } from '../book/popupTextures';
 import type { Silhouette } from '../book/curl';
 
 const VASE_COLOURS = [
@@ -38,79 +37,7 @@ async function bouquetPieces(): Promise<PopupPiece[]> {
   return BOUQUET.map(({ k, ...p }) => ({ ...p, assetId: `sc-${k}` }));
 }
 
-function paperCanvas(color: string) {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 90;
-  const g = c.getContext('2d')!;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 90);
-  return c;
-}
-
-/** A small live 3D preview of one pop-up at a chosen opening angle. */
-function PopupPreview({ popup, pageW, pageH, colorL, colorR }: { popup: Popup; pageW: number; pageH: number; colorL: string; colorR: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const stage = useRef<BookStage | null>(null);
-  const [open, setOpen] = useState(1);
-  const [playing, setPlaying] = useState(false);
-  const openRef = useRef(open);
-  openRef.current = open;
-
-  useEffect(() => {
-    const tx = new AssetTextures();
-    const st = new BookStage(canvas.current!, tx, 'balanced');
-    stage.current = st;
-    const vw = canvas.current!.clientWidth || 300, vh = canvas.current!.clientHeight || 210;
-    const k = Math.min((vw * 0.92) / (2 * pageW), (vh * 0.86) / pageH);
-    st.resize(vw, vh, pageW * k, pageH * k, k);
-    let raf = 0, prev = performance.now(), t = 0;
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      if (playingRef.current) {
-        t += dt;
-        const v = 0.5 - 0.5 * Math.cos(t * 1.4);
-        setOpen(v);
-      }
-      st.setCurl(openRef.current * Math.PI, 0, 0.15);
-      st.render(dt);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => {
-      cancelAnimationFrame(raf);
-      st.dispose();
-      tx.dispose();
-    };
-  }, [pageW, pageH]);
-
-  const playingRef = useRef(playing);
-  playingRef.current = playing;
-
-  // rebuild when the pop-up or the paper changes
-  useEffect(() => {
-    stage.current?.beginFlip({
-      dir: 1, left: null, right: paperCanvas(colorR), front: paperCanvas(colorL), back: paperCanvas(colorL),
-      popupsLeftOfLeaf: [], popupsRightOfLeaf: [popup],
-    });
-  }, [popup, colorL, colorR]);
-
-  return (
-    <div className="popup-preview">
-      <canvas ref={canvas} />
-      <div className="row">
-        <button className="icon-btn" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Duraklat' : 'Oynat'}>
-          {playing ? '❚❚' : '▶'}
-        </button>
-        <input type="range" min={0} max={1} step={0.01} value={open} onChange={(e) => { setPlaying(false); setOpen(Number(e.target.value)); }} />
-        <span className="field-value">{Math.round(open * 180)}°</span>
-      </div>
-    </div>
-  );
-}
-
-function AssetPick({ onPick }: { onPick: (a: AssetMeta) => void }) {
+export function AssetPick({ onPick }: { onPick: (a: AssetMeta) => void }) {
   const [list, setList] = useState<AssetMeta[]>([]);
   const version = useStore((s) => s.assetsVersion);
   useEffect(() => {
@@ -218,10 +145,15 @@ export function PopupPanel() {
       if (pp) fn(pp);
     }, snapshot);
 
-  const add = async (type: Popup['type']) => {
+  const add = async (type: Popup['type'], bellowsOn = false) => {
+    const params: Record<string, unknown> = type === 'vase' ? { silhouette: 'vase', height: journal.pageH * 0.39, radius: journal.pageW * 0.2, strips: 30, color: '#fffaf0' }
+      : type === 'boxpleat' ? { a: Math.round(journal.pageW * 0.09), d: Math.round(journal.pageW * 0.12), h: Math.round(journal.pageH * 0.14), color: '#d65a4a', wall: '#e9dcc6' }
+        : type === 'shadowbox' ? { x: Math.round(journal.pageW * 0.5), w: Math.round(journal.pageW * 0.6), h: Math.round(journal.pageH * 0.5), depth: Math.round(journal.pageW * 0.16), bellows: bellowsOn, wall: '#efe4d0' }
+          : {};
     const p: Popup = {
-      id: uid(), type, y: type === 'vase' ? journal.pageH * 0.9 : journal.pageH * 0.75,
-      params: type === 'vase' ? { silhouette: 'vase', height: journal.pageH * 0.39, radius: journal.pageW * 0.2, strips: 30, color: '#fffaf0' } : {},
+      id: uid(), type,
+      y: type === 'vase' ? journal.pageH * 0.9 : type === 'shadowbox' ? journal.pageH * 0.5 : journal.pageH * 0.75,
+      params,
       pieces: type === 'vase' ? await bouquetPieces() : [],
     };
     s.mutate((j) => {
@@ -239,7 +171,10 @@ export function PopupPanel() {
   const setPiece = (patch: Partial<PopupPiece>) => edit((p) => {
     if (pieceIdx !== null && p.pieces[pieceIdx]) p.pieces[pieceIdx] = { ...p.pieces[pieceIdx], ...patch };
   });
-  const kindName = (p: Popup) => (p.type === 'vase' ? 'Vazo' : p.type === 'tunnel' ? 'Tünel' : 'Kart');
+  const kindName = (p: Popup) => p.type === 'vase' ? 'Vazo' : p.type === 'tunnel' ? 'Tünel' : p.type === 'boxpleat' ? 'Kutu'
+    : p.type === 'shadowbox' ? ((p.params as { bellows?: boolean }).bellows ? 'Akordeon tünel' : 'Gölge kutusu') : 'Kart';
+  const sp = (sel?.params ?? {}) as { a?: number; d?: number; h?: number; x?: number; w?: number; depth?: number; color?: string; wall?: string; bellows?: boolean };
+  const param = (patch: Record<string, unknown>, snapshot = false) => edit((p) => { p.params = { ...p.params, ...patch }; }, snapshot);
   const pieceChips = sel && (
     <div className="row wrap">
       {sel.pieces.map((p, i) => <PieceRow key={i} p={p} on={i === pieceIdx} onClick={() => setPieceIdx(i === pieceIdx ? null : i)} />)}
@@ -258,6 +193,9 @@ export function PopupPanel() {
             <button className="btn subtle" onClick={() => void add('vase')}>✿ Vazoda buket</button>
             <button className="btn subtle" onClick={() => void add('vfold')}>Ayakta kart</button>
             <button className="btn subtle" onClick={() => void add('tunnel')}>Tünel katmanları</button>
+            <button className="btn subtle" onClick={() => void add('boxpleat')}>▣ Kutu (box-pleat)</button>
+            <button className="btn subtle" onClick={() => void add('shadowbox')}>◫ Gölge kutusu</button>
+            <button className="btn subtle" onClick={() => void add('shadowbox', true)}>⟨⟩ Akordeon tünel</button>
           </div>
           {popups.length > 1 && (
             <div className="row wrap">
@@ -270,14 +208,41 @@ export function PopupPanel() {
           )}
           {sel && (
             <>
-              <PopupPreview popup={sel} pageW={journal.pageW} pageH={journal.pageH} colorL={page.paper.color} colorR={(page.paperRight ?? page.paper).color} />
+              <button className="btn primary" onClick={() => { void s.flushSave(); useStore.setState({ preview3d: 'popups', panel: 'none' }); }}>
+                <Icon name="cube" size={18} /> 3D'de düzenle
+              </button>
+              <p className="hint">Ana tuvalde, tam boyutta: parçaları parmakla ya da kalemle sürükle, kitap açısını değiştirip katlanmayı izle.</p>
               <Segmented<Tab> value={tab} onChange={(t) => { setTab(t); setAdding(false); }}
                 options={[{ value: 'shape', label: 'Şekil' }, { value: 'pieces', label: 'Parçalar' }, { value: 'timing', label: 'Zamanlama' }]} />
 
               {tab === 'shape' && (
                 <Section title={kindName(sel)}>
-                  <Slider label="Durduğu yer" min={journal.pageH * 0.3} max={journal.pageH} value={sel.y} onChange={(v) => edit((p) => { p.y = v; })}
+                  <Slider label="Durduğu yer" min={sel.type === 'shadowbox' ? journal.pageH * 0.1 : journal.pageH * 0.3} max={journal.pageH} value={sel.y} onChange={(v) => edit((p) => { p.y = v; })}
                     format={(v) => `${Math.round((v / journal.pageH) * 100)}%`} />
+                  {sel.type === 'boxpleat' && (
+                    <>
+                      <Slider label="Genişlik" min={30} max={journal.pageW * 0.3} value={sp.a ?? 90} onChange={(v) => param({ a: v })} format={(v) => `${Math.round(v * 2)}`} />
+                      <Slider label="Derinlik" min={30} max={journal.pageW * 0.3} value={sp.d ?? 120} onChange={(v) => param({ d: v })} format={(v) => `${Math.round(v)}`} />
+                      <Slider label="Yükseklik" min={40} max={journal.pageH * 0.5} value={sp.h ?? 160} onChange={(v) => param({ h: v })} format={(v) => `${Math.round(v)}`} />
+                      <div className="row wrap">
+                        {['#d65a4a', '#2f6f8f', '#f2c14e', '#3e7d5a', '#fffaf0'].map((c) => (
+                          <button key={c} className={`swatch ${sp.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => param({ color: c }, true)} />
+                        ))}
+                      </div>
+                      <p className="hint">Ön yüze bir resim koymak için Parçalar sekmesinden bir parça ekle: kırık çizginin iki yanına yayılır.</p>
+                    </>
+                  )}
+                  {sel.type === 'shadowbox' && (
+                    <>
+                      <Slider label="Yatay konum" min={-journal.pageW * 0.9} max={journal.pageW * 0.9} value={sp.x ?? 0} onChange={(v) => param({ x: v })}
+                        format={(v) => (v < 0 ? `sol ${Math.round(-v)}` : `sağ ${Math.round(v)}`)} />
+                      <Slider label="Genişlik" min={120} max={journal.pageW * 0.95} value={sp.w ?? 500} onChange={(v) => param({ w: v })} format={(v) => `${Math.round(v)}`} />
+                      <Slider label="Yükseklik" min={120} max={journal.pageH * 0.95} value={sp.h ?? 600} onChange={(v) => param({ h: v })} format={(v) => `${Math.round(v)}`} />
+                      <Slider label="Derinlik" min={40} max={journal.pageW * 0.4} value={sp.depth ?? 160} onChange={(v) => param({ depth: v })} format={(v) => `${Math.round(v)}`} />
+                      <label className="field check"><input type="checkbox" checked={!!sp.bellows} onChange={(e) => param({ bellows: e.target.checked }, true)} /><span>Akordeon körükler (tünel kitap)</span></label>
+                      <p className="hint">Parçalar arkadan öne sıralanır: ilki en arka katman, sonuncusu ön çerçeve.</p>
+                    </>
+                  )}
                   {sel.type === 'vase' && (
                     <>
                       <Segmented<Silhouette>

@@ -46,6 +46,8 @@ interface State {
   editingText: string | null;
   /** Scissors / tearing a picture: the next stroke on the page is the cut. */
   scissors: { layerId: string; mode: 'cut' | 'knife' | 'tear'; blade: Blade } | null;
+  /** Canlı 3D önizleme over the editing canvas ('popups': pieces can be dragged). */
+  preview3d: null | 'view' | 'popups';
   /** Editing the handles of a cut outline (index into layer.cut.keep). */
   cutEdit: { layerId: string; index: number } | null;
 }
@@ -108,7 +110,7 @@ interface Actions {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 /** Bump when the Showcase book gains a spread (5: pens & letters, 6: paper & scissors). */
-const SHOWCASE_VERSION = 6;
+const SHOWCASE_VERSION = 7;
 let bootPromise: Promise<void> | null = null;
 const HISTORY = 80;
 
@@ -165,6 +167,7 @@ export const useStore = create<State & Actions>((set, get) => {
     editingText: null,
     scissors: null,
     cutEdit: null,
+    preview3d: null,
 
     boot() {
       bootPromise ??= (async () => {

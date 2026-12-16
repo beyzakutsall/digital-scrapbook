@@ -6,7 +6,7 @@ import type { BehaviorContext, BehaviorInstance, PointerInfo } from './runtime';
 import { Spline, Spring, clamp01, smoothstep, type Pt } from './physics';
 import { assetUrl } from '../lib/assets';
 
-export type ParamKind = 'number' | 'channel' | 'select' | 'bool' | 'path' | 'audio' | 'color';
+export type ParamKind = 'number' | 'channel' | 'select' | 'bool' | 'path' | 'audio' | 'color' | 'image';
 
 export interface ParamSpec {
   key: string;
@@ -237,8 +237,10 @@ registerBehavior({
     { key: 'angle', label: 'Açılma açısı', kind: 'number', min: 30, max: 180, step: 5 },
     { key: 'channel', label: 'Kanalı da sür', kind: 'channel' },
     { key: 'backColor', label: 'Kağıdın arkası', kind: 'color' },
+    { key: 'backImage', label: 'Arkadaki resim', kind: 'image' },
+    { key: 'thickness', label: 'Kalınlık', kind: 'number', min: 0, max: 8, step: 0.5 },
   ],
-  defaults: { hinge: 'left', angle: 160, channel: '', backColor: '#f3e9d7' },
+  defaults: { hinge: 'left', angle: 160, channel: '', backColor: '#f3e9d7', backImage: '', thickness: 2 },
   attach({ rt, h, params }) {
     const hinge = str(params.hinge, 'left');
     const maxA = num(params.angle, 160);
@@ -258,8 +260,25 @@ registerBehavior({
       boxShadow: 'inset 0 0 30px rgba(120,90,50,.25)',
     });
     h.anim.appendChild(back);
+    // a picture on the back (two-sided content)
+    const backImg = str(params.backImage, '');
+    if (backImg) {
+      void assetUrl(backImg).then((u) => {
+        if (u) Object.assign(back.style, { backgroundImage: `url("${u}")`, backgroundSize: 'cover', backgroundPosition: 'center' });
+      });
+    }
+    // the free edge of the card shows its thickness while it swings
+    const T = num(params.thickness, 2) / Math.max(0.2, h.worldScale);
+    const edge = document.createElement('div');
+    const vertical = hinge === 'left' || hinge === 'right';
+    const far = hinge === 'left' ? { right: '0', top: '0', width: `${T}px`, height: '100%', transformOrigin: '100% 50%', transform: 'rotateY(-90deg)' }
+      : hinge === 'right' ? { left: '0', top: '0', width: `${T}px`, height: '100%', transformOrigin: '0% 50%', transform: 'rotateY(90deg)' }
+        : hinge === 'top' ? { left: '0', bottom: '0', width: '100%', height: `${T}px`, transformOrigin: '50% 100%', transform: 'rotateX(90deg)' }
+          : { left: '0', top: '0', width: '100%', height: `${T}px`, transformOrigin: '50% 0%', transform: 'rotateX(-90deg)' };
+    Object.assign(edge.style, { position: 'absolute', background: `linear-gradient(${vertical ? '90deg' : '0deg'}, #d9ccb4, #f4ecdc, #cdbfa4)`, ...far });
+    if (T > 0) h.anim.appendChild(edge);
     return {
-      destroy() { back.remove(); if (front) front.style.backfaceVisibility = ''; },
+      destroy() { back.remove(); edge.remove(); if (front) front.style.backfaceVisibility = ''; },
       interactive: true,
       down(p) {
         drag = { x: p.x, y: p.y, v0: s.target, moved: false };

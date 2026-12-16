@@ -6,6 +6,7 @@ import './modules/snowglobe';
 import './modules/musicbox';
 import './modules/lights';
 import './modules/magicbox';
+import './modules/paperworks';
 
 export { Runtime } from './runtime';
 export { listBehaviors, getBehavior } from './behaviors';

@@ -4,7 +4,8 @@ import type { BehaviorSpec, Layer } from '../model/types';
 import { listBehaviors, getBehavior, type ParamSpec } from '../engine';
 import { uid } from '../model/factory';
 import { assetsRepo } from '../storage/repo';
-import { pickFiles } from '../lib/assets';
+import { pickFiles, useAssetUrl } from '../lib/assets';
+import { AssetPick } from './PopupPanel';
 import { bumpAssets } from '../lib/assetOps';
 import { Section } from '../ui/controls';
 import { Icon } from '../ui/Icon';
@@ -46,6 +47,21 @@ function Recorder({ onDone }: { onDone: (assetId: string) => void }) {
     <button className="btn primary" onClick={() => { rec.stop(); setRec(null); }}>■ Kaydı durdur</button>
   ) : (
     <button className="btn" onClick={() => void start()}>● Ses notu kaydet</button>
+  );
+}
+
+function ImageParam({ label, value, onPick }: { label: string; value: string; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const url = useAssetUrl(value || undefined);
+  return (
+    <div className="field">
+      <span className="field-label">{label}</span>
+      <div className="row gap">
+        <button className={`piece-chip ${open ? 'on' : ''}`} onClick={() => setOpen(!open)}>{url ? <img src={url} alt="" /> : <span>Seç</span>}</button>
+        {value && <button className="btn subtle" onClick={() => onPick('')}>Kaldır</button>}
+      </div>
+      {open && <AssetPick onPick={(a) => { onPick(a.id); setOpen(false); }} />}
+    </div>
   );
 }
 
@@ -106,7 +122,7 @@ function ParamField({ layer, spec, p }: { layer: Layer; spec: BehaviorSpec; p: P
       const pts = (value as [number, number][]) ?? [];
       return (
         <div className="field">
-          <span className="field-label">{p.label}: {pts.length ? `${pts.length} points` : 'not drawn yet'}</span>
+          <span className="field-label">{p.label}: {pts.length ? `${pts.length} nokta` : 'henüz çizilmedi'}</span>
           <div className="row gap">
             <button className="btn" onClick={() => {
               useStore.setState({
@@ -123,7 +139,7 @@ function ParamField({ layer, spec, p }: { layer: Layer; spec: BehaviorSpec; p: P
     case 'audio':
       return (
         <div className="field">
-          <span className="field-label">{p.label}: {value ? 'attached ✓' : 'none yet'}</span>
+          <span className="field-label">{p.label}: {value ? 'eklendi ✓' : 'henüz yok'}</span>
           <div className="row gap wrap">
             <Recorder onDone={(id) => set(id)} />
             <button className="btn subtle" onClick={async () => {
@@ -136,6 +152,8 @@ function ParamField({ layer, spec, p }: { layer: Layer; spec: BehaviorSpec; p: P
           </div>
         </div>
       );
+    case 'image':
+      return <ImageParam label={p.label} value={String(value ?? '')} onPick={(id) => set(id)} />;
     default:
       return null;
   }

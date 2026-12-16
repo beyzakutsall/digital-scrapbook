@@ -13,8 +13,10 @@ import { holesFor } from '../lib/windows';
 import { isSpread } from '../model/factory';
 import { Slider } from '../ui/controls';
 import { play } from '../fx/sound';
+import { haptic } from '../fx/haptics';
+import type { Popup } from '../model/types';
 
-export function Preview3D({ onClose }: { onClose: () => void }) {
+export function Preview3D({ mode, onClose }: { mode: 'view' | 'popups'; onClose: () => void }) {
   const journal = useStore((s) => s.journal)!;
   const pageIndex = useStore((s) => s.pageIndex);
   const quality = useStore((s) => s.settings.quality);
@@ -44,6 +46,7 @@ export function Preview3D({ onClose }: { onClose: () => void }) {
     if (import.meta.env.DEV) (window as unknown as { __preview: BookStage }).__preview = st;
     const pages = spread ? 2 : 1;
     const k = Math.min((size.w * 0.78) / (journal.pageW * pages), (size.h * 0.78) / journal.pageH);
+    kPx.current = k;
     const W = journal.pageW * k, H = journal.pageH * k;
     st.resize(size.w, size.h, W, H, k);
     const dpr = quality === 'battery' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
@@ -90,10 +93,27 @@ export function Preview3D({ onClose }: { onClose: () => void }) {
   }, []);
 
   const drag = useRef<{ id: number; x: number; y: number; yaw: number; pitch: number } | null>(null);
+  // dragging a pop-up piece (pop-up editing mode): a working copy, saved on release
+  const moving = useRef<{ id: number; x: number; y: number; popup: number; piece: number; list: Popup[]; base: Popup } | null>(null);
+  const kPx = useRef(1);
+
   const onDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button, input, .preview3d-bar')) return;
     const st = stage.current;
-    if (st && canvas.current && st.pick(e.clientX, e.clientY, canvas.current.getBoundingClientRect())) {
+    const rect = canvas.current?.getBoundingClientRect();
+    if (st && rect && mode === 'popups') {
+      const hit = st.pickPiece(e.clientX, e.clientY, rect);
+      const list = useStore.getState().page()?.popups ?? [];
+      if (hit && list[hit.popup]) {
+        useStore.getState().checkpoint();
+        moving.current = { id: e.pointerId, x: e.clientX, y: e.clientY, popup: hit.popup, piece: hit.piece, list: structuredClone(list), base: structuredClone(list[hit.popup]) };
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+        play('peel', { volume: 0.4 });
+        haptic('tick');
+        return;
+      }
+    }
+    if (st && rect && st.pick(e.clientX, e.clientY, rect)) {
       play('pop', { volume: 0.5 });
       return;
     }
@@ -101,6 +121,26 @@ export function Preview3D({ onClose }: { onClose: () => void }) {
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   };
   const onMove = (e: React.PointerEvent) => {
+    const m = moving.current;
+    if (m && m.id === e.pointerId) {
+      const du = (e.clientX - m.x) / kPx.current, dv = (e.clientY - m.y) / kPx.current;
+      const p = structuredClone(m.base);
+      const piece = p.pieces[m.piece];
+      if (p.type === 'boxpleat' || (p.type === 'shadowbox' && m.piece <= 0) || !piece) {
+        // the whole structure: along the gutter, and across the page for a shadow box
+        p.y = m.base.y + dv;
+        if (p.type === 'shadowbox') p.params = { ...p.params, x: Number((m.base.params as { x?: number }).x ?? 0) + du };
+      } else if (p.type === 'shadowbox') {
+        piece.x += du;
+        piece.y += dv;
+      } else {
+        piece.x += du;
+        piece.y -= dv;
+      }
+      m.list[m.popup] = p;
+      stage.current?.setStillPopups(m.list);
+      return;
+    }
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const yaw = Math.max(-1.1, Math.min(1.1, d.yaw + (e.clientX - d.x) * 0.006));
@@ -109,6 +149,14 @@ export function Preview3D({ onClose }: { onClose: () => void }) {
     stage.current?.setOrbit(yaw, pitch);
   };
   const onUp = (e: React.PointerEvent) => {
+    const m = moving.current;
+    if (m && m.id === e.pointerId) {
+      moving.current = null;
+      const st = useStore.getState();
+      st.mutate((j) => { j.pages[st.pageIndex].popups = m.list; }, false);
+      play('place', { volume: 0.4 });
+      haptic('light');
+    }
     if (drag.current?.id === e.pointerId) drag.current = null;
   };
 
@@ -117,13 +165,15 @@ export function Preview3D({ onClose }: { onClose: () => void }) {
       onDoubleClick={() => { orbit.current = { yaw: 0, pitch: 0 }; stage.current?.setOrbit(0, 0); }}>
       <canvas ref={canvas} className="preview3d-canvas" />
       <div className="preview3d-bar">
-        <b>Canlı 3D önizleme</b>
+        <b>{mode === 'popups' ? 'Pop-up’ları 3D düzenle' : 'Canlı 3D önizleme'}</b>
         {spread && (
           <div className="preview3d-angle">
             <Slider label="Kitap açısı" value={angle} min={90} max={180} onChange={setAngle} format={(v) => `${Math.round(v)}°`} />
           </div>
         )}
-        <span className="muted small">Sürükle: kitabı çevir · çift dokun: üstten bak</span>
+        <span className="muted small">{mode === 'popups'
+          ? 'Bir parçayı sürükle: yerini değiştir · boşluğu sürükle: kitabı çevir'
+          : 'Sürükle: kitabı çevir · çift dokun: üstten bak'}</span>
         <button className="btn primary" onClick={onClose}>Kapat</button>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { curlPoint, profile, spineAngle, type CurlParams, type Silhouette } from
 import type { Popup, PopupPiece } from '../model/types';
 import type { Lifted } from './composer';
 import { LiftedSet, flatSurface, type Surface } from './liftedLayers';
+import { BoxPleatRig, ShadowBoxRig, type Rig } from './paper-eng/rigs';
 
 const SEG_X = 44;
 const SEG_Y = 14;
@@ -49,7 +50,7 @@ function paperBookTexture(): THREE.CanvasTexture {
 }
 
 /** One pop-up standing in the gutter. */
-class PopupRig {
+class PopupRig implements Rig {
   group = new THREE.Group();
   private strips: THREE.Mesh[] = [];
   private pieces: { mesh: THREE.Mesh; stem: THREE.Mesh | null; spec: PopupPiece; swing: number; vel: number }[] = [];
@@ -104,6 +105,10 @@ class PopupRig {
   /** Hit-test target meshes for taps. */
   get targets() {
     return this.pieces.map((p) => p.mesh);
+  }
+
+  pieceOf(mesh: THREE.Object3D) {
+    return this.pieces.findIndex((p) => p.mesh === mesh);
   }
 
   poke(mesh: THREE.Object3D) {
@@ -281,6 +286,7 @@ export class BookStage {
   private liftFront: LiftedSet | null = null;
   private liftBack: LiftedSet | null = null;
   private liftUnder: LiftedSet | null = null;
+  private rings: THREE.Group | null = null;
   /** Still view (editor preview): left page angle and the orbiting camera. */
   private still = false;
   private phiL = Math.PI;
@@ -294,8 +300,8 @@ export class BookStage {
   private sun: THREE.DirectionalLight;
   private ambient: THREE.AmbientLight;
   private paperTex = paperBookTexture();
-  private rigsLeft: PopupRig[] = [];   // glued left page ↔ leaf (or the resting spread)
-  private rigsRight: PopupRig[] = [];  // glued leaf ↔ right page
+  private rigsLeft: Rig[] = [];   // glued left page ↔ leaf (or the resting spread)
+  private rigsRight: Rig[] = [];  // glued leaf ↔ right page
   private curl: CurlParams = { a: 0, bend: 0.9, twist: 0 };
   flipping = false;
   tilt = { x: 0, y: 0 };
@@ -414,8 +420,10 @@ export class BookStage {
       this.scene.remove(r.group);
       r.dispose();
     }
-    const mk = (p: Popup) => {
-      const r = new PopupRig(p, this.H, this.k, this.paperTex, this.textures);
+    const mk = (p: Popup): Rig => {
+      const r = p.type === 'boxpleat' ? new BoxPleatRig(p, this.H, this.k, this.textures)
+        : p.type === 'shadowbox' ? new ShadowBoxRig(p, this.H, this.k, this.textures)
+          : new PopupRig(p, this.H, this.k, this.paperTex, this.textures);
       this.scene.add(r.group);
       return r;
     };
@@ -532,7 +540,36 @@ export class BookStage {
   }
 
   get hasPopups() {
-    return this.rigsLeft.length + this.rigsRight.length > 0;
+    return this.rigsLeft.length + this.rigsRight.length > 0 || !!this.rings;
+  }
+
+  /**
+   * Ring binding: metal rings arching over the gutter through holes in both pages (the
+   * holes themselves are drawn on the pages). Same count and spacing as the holes.
+   */
+  setRings(on: boolean) {
+    if (this.rings) {
+      this.scene.remove(this.rings);
+      this.rings.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); });
+      ((this.rings.children[0] as THREE.Mesh | undefined)?.material as THREE.Material | undefined)?.dispose();
+      this.rings = null;
+    }
+    if (!on || !this.W) return;
+    const n = Math.max(4, Math.round(this.H / 105));
+    const gap = this.H / n;
+    const R = Math.max(14, this.W * 0.045), tube = Math.max(2, this.W * 0.011) * 0.42;
+    const mat = new THREE.MeshPhongMaterial({ color: '#b9c0c6', specular: '#ffffff', shininess: 90 });
+    const geo = new THREE.TorusGeometry(R, tube, 10, 28, Math.PI);
+    const g = new THREE.Group();
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.x = Math.PI / 2;
+      m.position.set(0, this.H / 2 - gap * (i + 0.5), 0.5);
+      m.castShadow = true;
+      g.add(m);
+    }
+    this.rings = g;
+    this.scene.add(g);
   }
 
   beginFlip(f: FlipSetup) {
@@ -569,6 +606,24 @@ export class BookStage {
     }
     pos.needsUpdate = true;
     this.leafGeo.computeVertexNormals();
+  }
+
+  /** Swaps the pop-ups shown in the still view (live while pieces are dragged). */
+  setStillPopups(popups: Popup[]) {
+    this.setRigs(popups, []);
+  }
+
+  /** The pop-up piece under a client point: which pop-up (by index) and which piece. */
+  pickPiece(clientX: number, clientY: number, rect: DOMRect): { popup: number; piece: number } | null {
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    let best: { popup: number; piece: number; d: number } | null = null;
+    this.rigsLeft.forEach((r, i) => {
+      const hit = ray.intersectObjects(r.targets, false)[0];
+      if (hit && (!best || hit.distance < best.d)) best = { popup: i, piece: r.pieceOf?.(hit.object) ?? -1, d: hit.distance };
+    });
+    return best ? { popup: (best as { popup: number }).popup, piece: (best as { piece: number }).piece } : null;
   }
 
   /** Hit-test pop-up pieces at a client point. */

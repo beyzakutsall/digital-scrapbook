@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useStore, type Panel } from '../state/store';
 import { EditorCanvas } from './EditorCanvas';
 import { Inspector } from './Inspector';
@@ -108,7 +108,7 @@ function SelectionBar() {
 
 export function Editor() {
   const journal = useStore((s) => s.journal)!;
-  const [preview3d, setPreview3d] = useState(false);
+  const preview3d = useStore((s) => s.preview3d);
   const panel = useStore((s) => s.panel);
   const mode = useStore((s) => s.mode);
   const pageIndex = useStore((s) => s.pageIndex);
@@ -173,7 +173,7 @@ export function Editor() {
               <Icon name="dropper" />
             </button>
             <button className={`icon-btn ${preview3d ? 'on' : ''}`} title="Canlı 3D önizleme" aria-label="Canlı 3D önizleme"
-              onClick={() => { void s.flushSave(); setPreview3d((v) => !v); }}>
+              onClick={() => { void s.flushSave(); useStore.setState({ preview3d: preview3d ? null : 'view' }); }}>
               <Icon name="cube" />
             </button>
             <button
@@ -219,7 +219,7 @@ export function Editor() {
             <PathEditBar />
             <ScissorsBar />
             <CutEditBar />
-            {preview3d && <Preview3D onClose={() => setPreview3d(false)} />}
+            {preview3d && <Preview3D mode={preview3d} onClose={() => useStore.setState({ preview3d: null })} />}
           </div>
           {panel === 'inspector' && <Inspector />}
           {panel === 'layers' && <LayersPanel />}

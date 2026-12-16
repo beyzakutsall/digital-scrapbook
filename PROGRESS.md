@@ -61,3 +61,16 @@
 | Edit → Canlı 3D önizleme (cube button): the page in 3D over the editing canvas, pieces at their heights with shadows, pop-ups standing; drag to turn the book, double-tap to look from above, “Kitap açısı” folds the left page from 90° to 180°; closing keeps selection and zoom | ✅ |
 | Note: the leaf curl stays on the CPU (616 vertices, well under a millisecond); the plan's shader move gave nothing measurable, so it was left out | — |
 
+
+### Faz 5.3 — paper engineering
+
+| Milestone | Status |
+|---|---|
+| Fold solver (`book/paper-eng/folds.ts`): box pleat (walls stay parallel to the middle of the opening, the front folds at its crease and lies flat when the book shuts), shadow-box layer spacing, accordion bellows, staged sequences; 7 unit tests | ✅ |
+| Box pleat pop-up: a box standing across the gutter, its front picture running over both halves of the crease, each face lit on its own; leans a little with the tablet | ✅ |
+| Shadow box and accordion tunnel: cut-out layers standing one behind another inside walls (solid or folding bellows), on either page; they spread out as the book opens and collapse as it closes; tilting slides the layers against each other | ✅ |
+| Paper mechanisms on the page: pull-tab waterfall (cards fall over one after another), envelope (flap opens, card slides out), petal album (4/6/8 petals open in turn around a photo); flaps get a picture on their back and a visible paper edge | ✅ |
+| Pop-up editing in 3D: Pop-up → “3D’de düzenle” opens the full-size 3D scene; drag a piece to move it, drag a box to move the whole structure, drag empty space to turn the book; one undo takes a move back | ✅ |
+| 3D metal rings when the binding is rings | ✅ |
+| Showcase book gets three spreads — “kutular” (koi pond shadow box + three box pleats), “çay saati” (tea-time tunnel with bellows, an envelope, a lift-up menu flap), “çek · aç · çevir” (waterfall + petal album); all artwork original | ✅ |
+| Fixes found on the way: a piece lying on a lifted card (words on a flap) now rides with it in 3D instead of being hidden; taps on words or stickers lying over a flap reach the flap; two-sided paper (envelope lining, petals, waterfall backs) shows the right side in turning pictures too | ✅ |

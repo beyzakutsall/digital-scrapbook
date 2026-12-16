@@ -200,24 +200,34 @@ export class Runtime {
   }
 
   private onDown = (e: PointerEvent) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-layer-id]');
-    if (!el) return;
-    // walk outward so a behaviour on a group also catches touches on its children
-    let node: HTMLElement | null = el;
-    while (node && this.root.contains(node)) {
-      const id = node.dataset.layerId;
-      if (id) {
-        const candidates = this.instances.filter((x) => x.h.layer.id === id && x.b.down);
-        for (const { b } of candidates.reverse()) {
-          if (b.down!(this.pointer(e))) {
-            this.captured.set(e.pointerId, b);
-            e.stopPropagation();
-            e.preventDefault();
-            return;
+    const tried = new Set<string>();
+    const tryFrom = (el: HTMLElement | null) => {
+      // walk outward so a behaviour on a group also catches touches on its children
+      let node: HTMLElement | null = el;
+      while (node && this.root.contains(node)) {
+        const id = node.dataset.layerId;
+        if (id && !tried.has(id)) {
+          tried.add(id);
+          const candidates = this.instances.filter((x) => x.h.layer.id === id && x.b.down);
+          for (const { b } of candidates.reverse()) {
+            if (b.down!(this.pointer(e))) {
+              this.captured.set(e.pointerId, b);
+              e.stopPropagation();
+              e.preventDefault();
+              return true;
+            }
           }
         }
+        node = node.parentElement?.closest<HTMLElement>('[data-layer-id]') ?? null;
       }
-      node = node.parentElement?.closest<HTMLElement>('[data-layer-id]') ?? null;
+      return false;
+    };
+    if (tryFrom((e.target as HTMLElement).closest<HTMLElement>('[data-layer-id]'))) return;
+    // words or a sticker lying on a flap shouldn't stop it opening: look underneath
+    for (const under of document.elementsFromPoint(e.clientX, e.clientY)) {
+      if (!this.root.contains(under)) continue;
+      const el = (under as HTMLElement).closest<HTMLElement>('[data-layer-id]');
+      if (el && el.dataset.interactive && tryFrom(el)) return;
     }
   };
 

@@ -42,6 +42,20 @@ export interface SpreadPicture {
 /** Light from the top left, matching the page shadows drawn in the DOM. */
 export const SUN = { x: 0.34, y: 0.58 };
 
+interface Box { x0: number; y0: number; x1: number; y1: number }
+
+/** A layer's footprint on the spread (its rotated rectangle's bounds). */
+function boxOf(l: Layer): Box | null {
+  const w = (l as { w?: number }).w, h = (l as { h?: number }).h;
+  if (!w || !h) return null;
+  const a = (l.t.rotation * Math.PI) / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+  const ex = ((c * w + sn * h) / 2) * l.t.scale, ey = ((sn * w + c * h) / 2) * l.t.scale;
+  return { x0: l.t.x - ex, y0: l.t.y - ey, x1: l.t.x + ex, y1: l.t.y + ey };
+}
+const area = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0);
+const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+
 export const isLifted = (l: Layer) =>
   !l.hidden && (l.mount === 'popDot' || (l.lift ?? 0) >= 6 || !!l.behaviors?.some((b) => b.type === 'flap'));
 
@@ -125,6 +139,9 @@ function build(page: Page, o: Opts): SpreadPicture {
     pending.push(rasterLayer(it.l, s, { part: it.part, held: held.has(it.l.id), urgent: o.urgent })
       .then((r) => { it.r = r; changed(); }, () => undefined));
   };
+  // a lifted piece stands over the page, so whatever lies on top of it (words on a flap,
+  // a sticker on a pop-dot card) has to ride on it — otherwise the card would hide it
+  const raised: { b: Box; lift: number }[] = [];
   for (const l of page.layers) {
     if (l.hidden) continue;
     for (const f of backs.get(l.id) ?? []) {
@@ -132,12 +149,16 @@ function build(page: Page, o: Opts): SpreadPicture {
       items.push(it);
       want(it);
     }
-    if (isLifted(l)) {
+    const b = boxOf(l);
+    const under = b ? raised.filter((r) => overlap(b, r.b) >= 0.4 * area(b)) : [];
+    if (isLifted(l) || under.length) {
       const side: 0 | 1 = n === 1 || l.t.x >= W ? 1 : 0;
+      const lift = isLifted(l) ? Math.max(2, liftOf(l)) : 0;
       const lf: Lifted = {
         layer: l, raster: null, side, x: l.t.x - (n === 2 ? side * W : 0), y: l.t.y, rot: l.t.rotation, scale: l.t.scale,
-        lift: Math.max(2, liftOf(l)),
+        lift: Math.max(lift, ...under.map((r) => r.lift + 1)),
       };
+      if (b) raised.push({ b, lift: lf.lift });
       lifted.push(lf);
       pending.push(rasterLayer(l, s, { held: held.has(l.id), urgent: o.urgent }).then((r) => { lf.raster = r; changed(); }, () => undefined));
       continue;

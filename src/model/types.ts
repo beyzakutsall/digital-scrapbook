@@ -216,7 +216,7 @@ export interface PopupPiece {
 
 export interface Popup {
   id: string;
-  type: 'vase' | 'vfold' | 'parallel' | 'tunnel';
+  type: 'vase' | 'vfold' | 'parallel' | 'tunnel' | 'boxpleat' | 'shadowbox';
   /** Where along the gutter it stands (page units from the top). */
   y: number;
   params: Record<string, unknown>;

@@ -9,6 +9,7 @@ import { assetsRepo, journalsRepo } from '../storage/repo';
 import { toSpreadCopy } from '../model/migrate';
 import * as ART from './art';
 import * as FL from './flowers';
+import * as PA from './paperArt';
 import { MAGIC_EXAMPLES } from '../magic/examples';
 
 const W = 1240, H = 1754;
@@ -51,6 +52,19 @@ const SVG_ASSETS: Record<string, [string, string, number, number]> = {
   pressedPink: [FL.pressed('#e9a0b4', '#a24d6a'), 'Pressed flower', 220, 300],
   pressedBlue: [FL.pressed('#9fb5e0', '#4e6aa8'), 'Pressed flower (blue)', 220, 300],
   tag: [FL.TAG, 'Gift tag', 300, 170],
+  koiWater: [PA.KOI_WATER, 'Gölet (arka)', 600, 720],
+  koiReeds: [PA.KOI_REEDS, 'Sazlar', 600, 720],
+  koiFish: [PA.KOI_FISH, 'Koi balıkları', 600, 720],
+  koiPads: [PA.KOI_PADS, 'Nilüfer yaprakları', 600, 720],
+  koiFrame: [PA.KOI_FRAME, 'Ay kapısı çerçeve', 600, 720],
+  boxStripes: [PA.BOX_STRIPES, 'Kutu ön yüzü (çizgili)', 400, 320],
+  boxDots: [PA.BOX_DOTS, 'Kutu ön yüzü (puantiye)', 400, 320],
+  boxStar: [PA.BOX_STAR, 'Kutu ön yüzü (yıldız)', 400, 320],
+  teaWall: [PA.TEA_WALL, 'Çay duvarı', 640, 600],
+  teaTable: [PA.TEA_TABLE, 'Çay masası', 640, 600],
+  teaPot: [PA.TEA_POT, 'Demlik', 640, 600],
+  teaCups: [PA.TEA_CUPS, 'Fincanlar', 640, 600],
+  teaFrame: [PA.TEA_FRAME, 'Kemer çerçeve', 640, 600],
 };
 
 const id = (k: string) => `sc-${k}`;
@@ -620,10 +634,116 @@ function paperSpread(): Page {
   return p;
 }
 
+// ---- paper engineering: shadow box, box pleats, tunnel, envelope, waterfall, petals ----------
+
+/** A koi pond shadow box on the right page; three box pleats standing in the gutter. */
+function boxesSpread(): Page {
+  const p = newPage({ texture: 'linen', color: '#efe3cf', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'watercolor', color: '#e4eee9' };
+  const R = W;
+  const title = text('kutular', 600, 170, 120, 'Dancing Script', '#7a5a32', 900);
+  title.name = 'showcase-boxes';
+  const say = text('kitabı açınca kutular\nkağıttan doğrulur;\nkapatınca katlanıp\nsayfaya yatar.', 330, 520, 50, 'Caveat', '#5b4636', 560);
+  say.h = 280;
+  const say2 = text('gölge kutusunda\nkatmanlar arka arkaya\ndizilir — tableti eğ,\nbirbirinin önünden\nkayarlar.', 330, 1240, 46, 'Caveat', '#2f5a4c', 560);
+  say2.h = 320;
+  const hint = text('Düzenle → Pop-up → “3D’de düzenle”: parçaları 3D sahnede sürükle', R + 620, 1660, 34, 'Patrick Hand', '#6f6254', 1100);
+  p.layers.push(
+    title, say, tape(330, 360, -6, '#f6d28b', 260), say2,
+    img('lavender', 120, 1500, 0.8, -12),
+    text('koi göleti ↓', R + 620, 230, 56, 'Caveat', '#2f5a4c', 600),
+    hint,
+  );
+  const koi: Popup = {
+    id: uid(), type: 'shadowbox', y: 920,
+    params: { x: 620, w: 690, h: 828, depth: 230, bellows: false, wall: '#e9dcc0' },
+    pieces: [
+      piece('koiWater', 0, 0, 690, 828, { sway: 0 }),
+      piece('koiReeds', 0, 0, 690, 828, { sway: 0.2 }),
+      piece('koiFish', 0, 0, 690, 828, { sway: 0.6 }),
+      piece('koiPads', 0, 0, 690, 828, { sway: 0.3 }),
+      piece('koiFrame', 0, 0, 690, 828, { sway: 0 }),
+    ],
+  };
+  const box = (k: string, y: number, a: number, d: number, h: number, wall: string): Popup => ({
+    id: uid(), type: 'boxpleat', y, params: { a, d, h, wall }, pieces: [piece(k, 0, 0, 2 * a, h)],
+  });
+  p.popups = [
+    koi,
+    box('boxStripes', 760, 130, 120, 210, '#f7e3c8'),
+    box('boxDots', 1180, 110, 150, 180, '#e9f0f4'),
+    box('boxStar', 1580, 150, 110, 230, '#eaf2ea'),
+  ];
+  return p;
+}
+
+/** A tea-time tunnel book with accordion sides, and an envelope with a card that slides out. */
+function teaSpread(): Page {
+  const p = newPage({ texture: 'cardstock', color: '#f4dfe3', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'linen', color: '#f6efe2' };
+  const R = W;
+  const title = text('çay saati', 600, 170, 120, 'Dancing Script', '#9a3d5a', 900);
+  title.name = 'showcase-tea';
+  const env = moduleLayer('envelope', 600, 900, 640, 460, {
+    color: '#d9b98c', lining: '#c96f4a', cardColor: '#fffaf0',
+    text: 'saat beşte\nbahçede çay —\nkurabiyeler benden ✿',
+  });
+  const envHint = text('zarfa dokun: kapak açılır, kart kayar', 600, 1240, 44, 'Caveat', '#7a3e5a', 900);
+  const flapCard = withB(rect(600, 1500, 520, 220, '#f2c14e', { pattern: 'dots', patternColor: 'rgba(255,255,255,.45)', material: { kind: 'cardstock' } }),
+    beh('flap', { hinge: 'top', angle: 170, backColor: '#fff4d6', thickness: 3 }));
+  const flapText = text('menüye bak: kapağı kaldır ↓', 600, 1355, 44, 'Caveat', '#7c2d12', 700);
+  p.layers.push(
+    title, env, envHint, tape(330, 640, -18, '#cddafd', 220),
+    text('çay · limonata · kurabiye', 600, 1500, 44, 'Kalam', '#7c2d12', 600), flapCard, flapText,
+    text('akordeon tünel →', R + 620, 230, 52, 'Caveat', '#4f6d5a', 600),
+    text('kenarları körük gibi katlanır', R + 620, 1560, 42, 'Caveat', '#4f6d5a', 900),
+  );
+  p.popups = [{
+    id: uid(), type: 'shadowbox', y: 900,
+    params: { x: 620, w: 736, h: 690, depth: 260, bellows: true, wall: '#f2a3bf' },
+    pieces: [
+      piece('teaWall', 0, 0, 736, 690, { sway: 0 }),
+      piece('teaTable', 0, 0, 736, 690, { sway: 0.1 }),
+      piece('teaPot', 0, 0, 736, 690, { sway: 0.5 }),
+      piece('teaCups', 0, 0, 736, 690, { sway: 0.4 }),
+      piece('teaFrame', 0, 0, 736, 690, { sway: 0 }),
+    ],
+  }];
+  return p;
+}
+
+/** A pull-tab waterfall and a petal album. */
+function waterfallSpread(): Page {
+  const p = newPage({ texture: 'dotgrid', color: '#fbf6ee', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'vintage', color: '#f3e8d2' };
+  const R = W;
+  const title = text('çek · aç · çevir', 600, 170, 104, 'Dancing Script', '#2f6f8f', 1000);
+  title.name = 'showcase-waterfall';
+  const wf = moduleLayer('waterfall', 600, 860, 560, 760, {
+    count: 4, cards: [id('polaroid'), '', id('rose'), ''], texts: ['', 'yaz\n2026', '', 'devamı\nyakında…'],
+    colors: ['#f7c6d4', '#cddafd', '#fdf0c4', '#cfe8d0'], back: '#f3ead8', tab: '#2f6f8f',
+  });
+  const petal = moduleLayer('petal', R + 620, 860, 680, 680, {
+    petals: 6, photo: id('polaroid'), outside: '#f2b8c6', inside: '#fffaf0', pattern: true, text: 'sürpriz!',
+  });
+  p.layers.push(
+    title, wf,
+    text('şeridi aşağı çek ↓', 600, 1340, 48, 'Caveat', '#2f6f8f', 700),
+    text('yaprak albüm', R + 620, 300, 64, 'Pacifico', '#9a3d5a', 800),
+    petal,
+    text('dokun: yapraklar sırayla açılır', R + 620, 1320, 46, 'Caveat', '#9a3d5a', 900),
+    img('daisy', R + 1060, 1530, 0.55, 12), img('pressedBlue', 170, 1500, 0.8, -12),
+  );
+  return p;
+}
+
 /** Spreads that came with later updates: [marker layer name, builder, where it goes]. */
 const LATER_SPREADS: [string, () => Page, number][] = [
   ['showcase-pens', pensSpread, 3],
   ['showcase-paper', paperSpread, 4],
+  ['showcase-boxes', boxesSpread, 5],
+  ['showcase-tea', teaSpread, 6],
+  ['showcase-waterfall', waterfallSpread, 7],
 ];
 
 /** Adds spreads that came with later updates to an existing Showcase book, keeping her changes. */
@@ -654,7 +774,7 @@ export async function createShowcaseBook(): Promise<Journal> {
   };
   const book = toSpreadCopy(single);
   book.title = 'Showcase book';
-  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread(), paperSpread());
+  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread(), paperSpread(), boxesSpread(), teaSpread(), waterfallSpread());
   await journalsRepo.save(book);
   return book;
 }
