@@ -12,6 +12,7 @@ import { DEFAULT_STICKER, cutOutLayer, stickerizeLayer } from '../lib/assetOps';
 import { Section, Segmented, Select, Sheet, Slider } from '../ui/controls';
 import { CutSection, FastenerSection, MaterialSection, WindowsSection } from './PaperSections';
 import { MechanismProps } from './MechanismProps';
+import { ConvertTo3DSection, ModelProps } from './ModelProps';
 
 const BLENDS: BlendMode[] = [
   'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-burn', 'color-dodge',
@@ -234,6 +235,8 @@ export function Inspector() {
           )}
           {l.kind === 'module' && l.moduleId === 'magicbox' && <MagicBoxProps l={l} />}
           {l.kind === 'module' && <MechanismProps l={l} />}
+          {l.kind === 'model' && <ModelProps l={l} />}
+          <ConvertTo3DSection l={l} />
           <Section title="Görünüm">
             <Slider label="Saydamlık" value={l.opacity} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => live({ opacity: v })} />
             <Select label="Karışım" value={l.blend} options={BLENDS.map((b) => ({ value: b, label: BLEND_TR[b] }))} onChange={(v) => up({ blend: v })} />

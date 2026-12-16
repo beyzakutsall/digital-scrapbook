@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, type View } from '../state/store';
-import { canvasW, shapeLayer, textLayer, uid } from '../model/factory';
+import { canvasW, defaultAnim3D, shapeLayer, textLayer, uid } from '../model/factory';
+import { thinPath } from '../anim3d/motionPath';
 import type { Corner, Layer, Stroke, TextLayer, Transform } from '../model/types';
 import { drawStroke, strokesNear } from '../ink/draw';
 import { knifeCut, scissorCut, tearAny } from '../lib/scissors';
@@ -782,8 +783,72 @@ export function EditorCanvas() {
         )}
       </div>
       <canvas ref={overlay} className="ink-overlay" />
+      <MotionPathDraw toPage={toPage} stage={stage} w={CW} h={journal.pageH} zoom={view.zoom} />
       <InlineTextEditor stage={stage} />
     </div>
+  );
+}
+
+/**
+ * Animation Studio: the selected model's drawn path, and (while "yol çiz" is on) a sheet
+ * over the page that turns the next pen stroke into that path.
+ */
+function MotionPathDraw({ toPage, stage, w, h, zoom }: { toPage: (x: number, y: number) => Pt; stage: string; w: number; h: number; zoom: number }) {
+  const md = useStore((s) => s.motionDraw);
+  const panel = useStore((s) => s.panel);
+  const sel = useStore((s) => (s.selection.length === 1 ? s.page()?.layers.find((l) => l.id === s.selection[0]) : undefined));
+  const [live, setLive] = useState<number[] | null>(null);
+  const model = sel?.kind === 'model' ? sel : null;
+  if (!md && !(panel === 'anim3d' && model?.anim?.path)) return null;
+  const target = md ? useStore.getState().page()?.layers.find((l) => l.id === md.layerId) : model;
+  const cx = target?.t.x ?? 0, cy = target?.t.y ?? 0;
+  const shown = live ?? (model?.anim?.path ? model.anim.path.pts.flatMap((v, i) => (i % 3 === 0 ? [v + cx] : i % 3 === 1 ? [v + cy] : [])) : []);
+  const pairsOf = (a: number[]) => {
+    const out: string[] = [];
+    for (let i = 0; i + 1 < a.length; i += 2) out.push(`${a[i]},${a[i + 1]}`);
+    return out.join(' ');
+  };
+  return (
+    <>
+      <div className="stage" style={{ transform: stage, width: w, height: h, pointerEvents: 'none', position: 'absolute', left: 0, top: 0 }}>
+        <svg className="path-overlay" width={w} height={h}>
+          {shown.length > 2 && (
+            <polyline points={pairsOf(shown)} fill="none" stroke="#7c4dff" strokeWidth={5 / zoom}
+              strokeDasharray={`${14 / zoom} ${9 / zoom}`} strokeLinecap="round" strokeLinejoin="round" />
+          )}
+          {shown.length > 1 && <circle cx={shown[0]} cy={shown[1]} r={11 / zoom} fill="#7c4dff" stroke="#fff" strokeWidth={3 / zoom} />}
+        </svg>
+      </div>
+      {md && (
+        <div className="motion-draw" onPointerDown={(e) => {
+          e.stopPropagation();
+          (e.currentTarget as Element).setPointerCapture(e.pointerId);
+          const p = toPage(e.clientX, e.clientY);
+          setLive([p.x, p.y]);
+        }} onPointerMove={(e) => {
+          if (!live) return;
+          const p = toPage(e.clientX, e.clientY);
+          setLive((a) => (a ? [...a, p.x, p.y] : a));
+        }} onPointerUp={() => {
+          const s = useStore.getState();
+          const pts = live ?? [];
+          setLive(null);
+          if (pts.length < 6 || !target) { useStore.setState({ motionDraw: null }); return; }
+          const rel: number[] = [];
+          for (let i = 0; i + 1 < pts.length; i += 2) rel.push(pts[i] - cx, pts[i + 1] - cy, md.z);
+          const path = thinPath(rel, 14);
+          s.updateLayer(md.layerId, (l) => {
+            if (l.kind !== 'model') return;
+            const a = l.anim ?? defaultAnim3D();
+            l.anim = { ...a, path: { pts: path, duration: a.path?.duration ?? 4, face: a.path?.face ?? false } };
+          });
+          useStore.setState({ motionDraw: null });
+          play('place', { volume: 0.4 });
+        }}>
+          <span>Kalemle modelin yolunu çiz</span>
+        </div>
+      )}
+    </>
   );
 }
 

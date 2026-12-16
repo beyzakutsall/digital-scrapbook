@@ -74,3 +74,18 @@
 | 3D metal rings when the binding is rings | ✅ |
 | Showcase book gets three spreads — “kutular” (koi pond shadow box + three box pleats), “çay saati” (tea-time tunnel with bellows, an envelope, a lift-up menu flap), “çek · aç · çevir” (waterfall + petal album); all artwork original | ✅ |
 | Fixes found on the way: a piece lying on a lifted card (words on a flap) now rides with it in 3D instead of being hidden; taps on words or stickers lying over a flap reach the flap; two-sided paper (envelope lining, petals, waterfall backs) shows the right side in turning pictures too | ✅ |
+
+### Faz 5.4 — 3D models, unfolding, past the edges, animation studio
+
+| Milestone | Status |
+|---|---|
+| 3D library (Ekle → 3D modeller): four shelves — Kitaplığım (on the tablet), Uygulama (the repo’s `packs/3d`, appears without an update; a copy ships with the app for offline), Poly Pizza (API v1.1, the user’s own key in Ayarlar → 3D modeller) and Icosa Gallery (no key) — with search, categories, a turning preview, credit line and an “anim” badge; downloads are kept on the tablet as .glb with their author and licence, so they open offline | ✅ |
+| Bring your own: .glb, .gltf (+ .bin and textures), .obj (+ .mtl and textures) from files or a link; everything is stored as one .glb. Loaders: GLTFLoader with Draco (decoder shipped in the app) and meshopt, OBJ/MTL; models are centred and sized the same way; thumbnails drawn off-screen | ✅ |
+| Eight original models made in code (`tools/makeModels.ts`, CC0): butterfly and bird with a wing-flap clip, blossom branch, mushroom, hot-air balloon, paper boat, teacup, star | ✅ |
+| Model layer on the page: front faces the reader, depth comes out of the paper; poses (Karşıdan, Ayakta, Yatık, Yandan, Üstten) and three turn sliders, height above the paper; drawn straight-on in the editor, as real 3D in the reader, the live 3D preview and while pages turn | ✅ |
+| Unfold: flat while the book is shut, rising as it opens and in step with every page turn (on the leaf, the angle between its two sides decides) | ✅ |
+| Out of the edges: a model may reach past the page, casting its shadow on the desk; as the book closes it is pulled back inside the page and folds flat | ✅ |
+| 3D pop-up’a çevir (Inspector): a photo, cut paper, drawing or words becomes a thick card (outline traced from the picture, picture on the front, paper back and edges), a layered V-fold, or — with several pieces selected — a free scene in depth | ✅ |
+| Animation Studio: clips inside the model, six moves (spin, float, sway, spring, pulse, orbit) with speed, amount and delay, a path drawn with the S Pen, triggers (book open past an angle, always, tap, tilt), together or one after another, repeat | ✅ |
+| Backups include the 3D library; 10 new unit tests (moves, paths, triggers) — 47 in all | ✅ |
+| Showcase book gets a “üç boyut” spread: a butterfly that lifts off and follows its drawn path, a mushroom that springs when tapped, a blossom branch over the top edge, a floating balloon, a teacup, a photo made into a thick card and a rose as a layered V-fold | ✅ |

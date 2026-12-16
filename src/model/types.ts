@@ -188,7 +188,56 @@ export interface InkLayer extends LayerBase {
   strokes: Stroke[];
 }
 
-export type Layer = ImageLayer | TextLayer | ShapeLayer | GroupLayer | ModuleLayer | InkLayer;
+/**
+ * A 3D model on the page (Faz 5.4). The model is fitted into the layer's w × h box as seen
+ * from the front (its front faces the reader, its top towards the top of the page); its
+ * depth comes out of the paper. `rot3` turns it before it is fitted.
+ */
+export interface ModelLayer extends LayerBase {
+  kind: 'model';
+  /** A saved model (the 3D library), or `gen` for one made from a picture on the page. */
+  modelId?: string;
+  gen?: ModelGen;
+  rot3: { x: number; y: number; z: number };
+  /** Height of the model's base above the paper, page units. */
+  z: number;
+  /** Flat while the book is closed; rises out of the page as it opens and as pages turn. */
+  unfold: boolean;
+  /** May reach past the page edges, casting its shadow on the desk; folds in when the book closes. */
+  outOfEdges: boolean;
+  anim?: Anim3D;
+}
+
+/** Models made from a picture on the page ("3D pop-up'a çevir"). */
+export type ModelGen =
+  /** the picture's outline pushed out into a thick piece of card */
+  | { kind: 'extrude'; assetId: string; depth: number; edge: string; aw: number; ah: number }
+  /** copies of the picture standing one behind another on V-folds */
+  | { kind: 'vfold'; assetId: string; layers: number; spacing: number; lean: number; aw: number; ah: number }
+  /** several pictures placed freely in depth */
+  | { kind: 'scene'; items: SceneItem[] };
+
+export interface SceneItem { assetId: string; x: number; y: number; z: number; w: number; h: number; ry: number }
+
+export type Move3DKind = 'spin' | 'float' | 'sway' | 'spring' | 'pulse' | 'orbit';
+export interface Move3D { id: string; kind: Move3DKind; speed: number; amount: number; delay: number }
+
+export interface Anim3D {
+  /** An animation that came inside the model file. */
+  clip?: string;
+  clipSpeed?: number;
+  moves: Move3D[];
+  /** Drawn with the pen: x, y (page units from the layer centre), height triples. */
+  path?: { pts: number[]; duration: number; face: boolean };
+  /** open: when the book is open past `openAt` degrees; loop: always; tap; tilt: follows the tablet. */
+  trigger: 'open' | 'loop' | 'tap' | 'tilt';
+  openAt: number;
+  /** together: all at once; chain: clip, then the moves one after another, then the path. */
+  order: 'together' | 'chain';
+  repeat: boolean;
+}
+
+export type Layer = ImageLayer | TextLayer | ShapeLayer | GroupLayer | ModuleLayer | InkLayer | ModelLayer;
 export type LayerKind = Layer['kind'];
 
 export type PaperTexture =

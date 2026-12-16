@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, journalsRepo, palettesRepo, settingsRepo, summarize, 
 
 export type Tool = 'select' | 'eyedropper' | 'draw' | 'erase' | 'text' | 'tape';
 export type Mode = 'edit' | 'play';
-export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector' | 'popups' | 'import';
+export type Panel = 'none' | 'assets' | 'layers' | 'paper' | 'text' | 'shapes' | 'palettes' | 'pages' | 'cover' | 'inspector' | 'popups' | 'import' | 'models' | 'anim3d';
 
 export interface View {
   zoom: number;
@@ -42,6 +42,8 @@ interface State {
   eyedropTarget: ((c: string) => void) | null;
   /** Drawing a motion path for a behaviour: points are page coordinates. */
   pathEdit: { layerId: string; behaviorId: string; points: [number, number][] } | null;
+  /** Drawing a 3D model's motion path with the pen: the next stroke becomes its path. */
+  motionDraw: { layerId: string; z: number } | null;
   /** Text box being typed into right on the page. */
   editingText: string | null;
   /** Scissors / tearing a picture: the next stroke on the page is the cut. */
@@ -110,7 +112,7 @@ interface Actions {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 /** Bump when the Showcase book gains a spread (5: pens & letters, 6: paper & scissors). */
-const SHOWCASE_VERSION = 7;
+const SHOWCASE_VERSION = 8;
 let bootPromise: Promise<void> | null = null;
 const HISTORY = 80;
 
@@ -164,6 +166,7 @@ export const useStore = create<State & Actions>((set, get) => {
     saving: false,
     eyedropTarget: null,
     pathEdit: null,
+    motionDraw: null,
     editingText: null,
     scissors: null,
     cutEdit: null,

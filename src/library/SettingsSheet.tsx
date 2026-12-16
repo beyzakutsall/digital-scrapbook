@@ -98,6 +98,15 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               <span>Geliştirici sayacı: okurken kare hızı ve doku belleği</span>
             </label>
           </Section>
+          <Section title="3D modeller">
+            <label className="field">
+              <span>Poly Pizza API anahtarı</span>
+              <input type="password" autoComplete="off" spellCheck={false} value={settings.polyPizzaKey}
+                placeholder="poly.pizza → Settings → API'den ücretsiz alınır"
+                onChange={(e) => s.updateSettings({ polyPizzaKey: e.target.value.trim() })} />
+            </label>
+            <p className="hint">Anahtar yalnızca bu tablette saklanır. Icosa Gallery ve uygulamanın kendi modelleri anahtarsız çalışır.</p>
+          </Section>
           <UpdatesSection />
         </Sheet>
       </div>

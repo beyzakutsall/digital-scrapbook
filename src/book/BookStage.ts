@@ -12,6 +12,8 @@ import type { Popup, PopupPiece } from '../model/types';
 import type { Lifted } from './composer';
 import { LiftedSet, flatSurface, type Surface } from './liftedLayers';
 import { BoxPleatRig, ShadowBoxRig, type Rig } from './paper-eng/rigs';
+import { ModelSet, type ModelItem } from './modelSet';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const SEG_X = 44;
 const SEG_Y = 14;
@@ -262,6 +264,8 @@ export interface FlipSetup {
   popupsRightOfLeaf: Popup[];
   /** Pieces standing off: on the leaf's two sides and on the pages lying under it. */
   lifted?: { front: Lifted[]; back: Lifted[]; under: Lifted[] };
+  /** 3D models: on the leaf's two sides and on the pages under it. */
+  models?: { front: ModelItem[]; back: ModelItem[]; under: ModelItem[] };
 }
 
 /** A spread shown still in 3D (the editor's live preview). */
@@ -270,6 +274,7 @@ export interface StillSetup {
   right: HTMLCanvasElement | null;
   lifted: Lifted[];
   popups: Popup[];
+  models?: ModelItem[];
 }
 
 export class BookStage {
@@ -286,6 +291,10 @@ export class BookStage {
   private liftFront: LiftedSet | null = null;
   private liftBack: LiftedSet | null = null;
   private liftUnder: LiftedSet | null = null;
+  /** 3D models: on the two sides of the turning leaf, and on the pages lying flat. */
+  private modelsFront: ModelSet | null = null;
+  private modelsBack: ModelSet | null = null;
+  private modelsFlat: ModelSet | null = null;
   private rings: THREE.Group | null = null;
   /** Still view (editor preview): left page angle and the orbiting camera. */
   private still = false;
@@ -325,6 +334,11 @@ export class BookStage {
     this.sun.shadow.radius = 6;
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.sun, this.sun.target);
+    // a soft room reflected in shiny 3D models (paper materials ignore it)
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.55;
+    pm.dispose();
 
     const basic = () => new THREE.MeshBasicMaterial({ transparent: true });
     this.leftPage = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), basic());
@@ -448,14 +462,51 @@ export class BookStage {
     this.liftUnder = mk(under);
   }
 
-  /** Resting state: only the pop-ups of the open spread are drawn (DOM shows the pages). */
-  showResting(popups: Popup[]) {
+  private setModels(front: ModelItem[], back: ModelItem[], flat: ModelItem[]) {
+    for (const s of [this.modelsFront, this.modelsBack, this.modelsFlat]) {
+      if (!s) continue;
+      this.scene.remove(s.group);
+      s.dispose();
+    }
+    const mk = (items: ModelItem[]) => {
+      if (!items.length) return null;
+      const set = new ModelSet(items, this.k, this.W / this.k, this.H / this.k);
+      this.scene.add(set.group);
+      return set;
+    };
+    this.modelsFront = mk(front);
+    this.modelsBack = mk(back);
+    this.modelsFlat = mk(flat);
+  }
+
+  /** Starts a model's tap animation (taps come through the DOM page). */
+  tapModel(layerId: string) {
+    for (const s of [this.modelsFlat, this.modelsFront, this.modelsBack]) if (s?.tap(layerId)) return true;
+    return false;
+  }
+
+  /** The model under a client point (by layer id). */
+  pickModel(clientX: number, clientY: number, rect: DOMRect): string | null {
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    let best: { id: string; d: number } | null = null;
+    for (const s of [this.modelsFlat, this.modelsFront, this.modelsBack]) {
+      const h = s?.pick(ray);
+      if (h && (!best || h.d < best.d)) best = h;
+    }
+    return best?.id ?? null;
+  }
+
+  /** Resting state: only the pop-ups and 3D models of the open spread are drawn (DOM shows the pages). */
+  showResting(popups: Popup[], models: ModelItem[] = []) {
     this.flipping = false;
     this.still = false;
     this.leaf.visible = false;
     this.leftPage.visible = this.rightPage.visible = false;
     this.setRigs(popups, []);
     this.setLifted([], [], []);
+    this.setModels([], [], models);
     this.setOrbit(0, 0);
     this.setBookAngle(Math.PI);
   }
@@ -469,6 +520,7 @@ export class BookStage {
     this.setPlane(this.rightPage, s.right);
     this.setRigs(s.popups, []);
     this.setLifted([], [], s.lifted);
+    this.setModels([], [], s.models ?? []);
   }
 
   /** Angle of the left page in the still view (π = book lying open flat). */
@@ -540,7 +592,7 @@ export class BookStage {
   }
 
   get hasPopups() {
-    return this.rigsLeft.length + this.rigsRight.length > 0 || !!this.rings;
+    return this.rigsLeft.length + this.rigsRight.length > 0 || !!this.rings || !!(this.modelsFlat || this.modelsFront || this.modelsBack);
   }
 
   /**
@@ -584,6 +636,7 @@ export class BookStage {
     this.leaf.visible = true;
     this.setRigs(f.popupsLeftOfLeaf, f.popupsRightOfLeaf);
     this.setLifted(f.lifted?.front ?? [], f.lifted?.back ?? [], f.lifted?.under ?? []);
+    this.setModels(f.models?.front ?? [], f.models?.back ?? [], f.models?.under ?? []);
   }
 
   setCurl(a: number, twist: number, bend = 0.9) {
@@ -670,6 +723,17 @@ export class BookStage {
       this.liftBack?.place(() => back, this.tilt);
     }
     this.liftUnder?.place((side) => this.pageSurface(side), this.tilt);
+    // models open with the angle between their page and the page facing it
+    if (this.flipping) {
+      const front = this.leafSurface(false), back = this.leafSurface(true);
+      const shut = (Math.PI - phiLeaf) / Math.PI, open = phiLeaf / Math.PI;
+      this.modelsFront?.place(() => front, () => shut, dt, this.tilt);
+      this.modelsBack?.place(() => back, () => open, dt, this.tilt);
+      this.modelsFlat?.place((side) => this.pageSurface(side), (side) => (side === 0 ? shut : open), dt, this.tilt);
+    } else {
+      const open = this.phiL / Math.PI;
+      this.modelsFlat?.place((side) => this.pageSurface(side), () => open, dt, this.tilt);
+    }
     // the light follows the tablet: tilting it moves the sun, so folds and curls change tone
     // (a flat page keeps its exact colour: the ambient makes up for the sun's angle)
     if (this.viewW) {
@@ -684,6 +748,7 @@ export class BookStage {
 
   dispose() {
     this.setRigs([], []);
+    this.setModels([], [], []);
     this.renderer.dispose();
     this.paperTex.dispose();
   }

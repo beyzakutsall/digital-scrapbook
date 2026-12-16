@@ -144,6 +144,8 @@ function build(page: Page, o: Opts): SpreadPicture {
   const raised: { b: Box; lift: number }[] = [];
   for (const l of page.layers) {
     if (l.hidden) continue;
+    // 3D models are real models on the stage, not pictures
+    if (l.kind === 'model') continue;
     for (const f of backs.get(l.id) ?? []) {
       const it: Item = { l: f, part: 'back', r: null };
       items.push(it);

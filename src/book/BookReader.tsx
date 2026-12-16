@@ -11,6 +11,8 @@ import { CoverView } from '../render/CoverView';
 import type { RenderEnv } from '../render/LayerView';
 import type { Page, Popup } from '../model/types';
 import { Icon } from '../ui/Icon';
+import { modelsOf, type ModelItem } from './modelSet';
+import { onModelTap } from '../anim3d/triggers';
 import { BookStage, type FlipSetup } from './BookStage';
 import { AssetTextures } from './popupTextures';
 import { angleForEdgeX } from './curl';
@@ -187,6 +189,7 @@ export function BookReader() {
 
   const env = useMemo<RenderEnv>(() => ({
     playing: true,
+    stage3d: true,
     onModuleConfig: (id, patch) => useStore.getState().updateLayer(id, (l) => {
       if (l.kind === 'module') l.config = { ...l.config, ...patch };
     }, false),
@@ -196,6 +199,12 @@ export function BookReader() {
     const pages = useStore.getState().journal?.pages ?? [];
     return i >= 0 && i < pages.length ? pages[i].popups ?? [] : [];
   };
+  const modelsAt = (i: number): ModelItem[] => {
+    const j = useStore.getState().journal;
+    return j && i >= 0 && i < j.pages.length ? modelsOf(j.pages[i], j.pageW) : [];
+  };
+  // taps on models reach the stage through the page
+  useEffect(() => onModelTap((id) => { stage.current?.tapModel(id); }), []);
 
   // ---- three.js stage -----------------------------------------------------------
   useEffect(() => {
@@ -215,13 +224,13 @@ export function BookReader() {
     if (!st || !size.w) return;
     st.resize(size.w, size.h, W, H, k);
     st.setRings(journal.binding === 'rings');
-    if (!flip.current) st.showResting(popupsAt(posRef.current));
+    if (!flip.current) st.showResting(popupsAt(posRef.current), modelsAt(posRef.current));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.w, size.h, W, H, k, quality, journal.binding]);
 
   // pop-ups of the open spread (also when the page content changes)
   useEffect(() => {
-    if (!flip.current) stage.current?.showResting(popupsAt(pos));
+    if (!flip.current) stage.current?.showResting(popupsAt(pos), modelsAt(pos));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, journal.pages]);
 
@@ -282,6 +291,7 @@ export function BookReader() {
       return {
         dir: 1, left: null, right: p0.right, front: cover, back: p0.left, popupsLeftOfLeaf: [], popupsRightOfLeaf: popupsAt(0),
         lifted: { front: [], back: p0.lifted.filter((x) => x.side === 0), under: p0.lifted.filter((x) => x.side === 1) },
+        models: { front: [], back: modelsAt(0).filter((x) => x.side === 0), under: modelsAt(0).filter((x) => x.side === 1) },
       };
     }
     // no waiting: the turn starts with what is ready and fills in as pictures arrive
@@ -293,6 +303,11 @@ export function BookReader() {
         front: a.lifted.filter((x) => x.side === 1),
         back: b.lifted.filter((x) => x.side === 0),
         under: [...a.lifted.filter((x) => x.side === 0), ...b.lifted.filter((x) => x.side === 1)],
+      },
+      models: {
+        front: modelsAt(lo).filter((x) => x.side === 1),
+        back: modelsAt(lo + 1).filter((x) => x.side === 0),
+        under: [...modelsAt(lo).filter((x) => x.side === 0), ...modelsAt(lo + 1).filter((x) => x.side === 1)],
       },
     };
   };
@@ -331,7 +346,7 @@ export function BookReader() {
       liveSubs.current.forEach((u) => u());
       liveSubs.current = [];
       requestAnimationFrame(() => {
-        if (!flip.current) stage.current?.showResting(popupsAt(newPos));
+        if (!flip.current) stage.current?.showResting(popupsAt(newPos), modelsAt(newPos));
       });
     }, 70)));
   };

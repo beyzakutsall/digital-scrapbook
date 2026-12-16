@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid';
 import { newSeed } from '../lib/geometry';
 import type {
+  Anim3D, ModelGen, ModelLayer,
   CoverSpec, GroupLayer, ImageLayer, InkLayer, Journal, Layer, Page, Palette, PaperSpec, ShapeLayer, ShapeType, Stroke, TextLayer,
 } from './types';
 
@@ -141,6 +142,16 @@ export function shapeLayer(shape: ShapeType, x: number, y: number, fill = '#f2c6
 
 export function imageLayer(assetId: string, name: string, w: number, h: number, x: number, y: number): ImageLayer {
   return { ...base(name, w, h, x, y), kind: 'image', assetId };
+}
+
+/** A 3D model standing on the page (from the 3D library, or made from a picture). */
+export function modelLayer(src: { modelId?: string; gen?: ModelGen }, name: string, w: number, h: number, x: number, y: number): ModelLayer {
+  return { ...base(name, w, h, x, y), kind: 'model', ...src, rot3: { x: 0, y: 0, z: 0 }, z: 0, unfold: true, outOfEdges: false };
+}
+
+/** A fresh animation setting for a model (starts when the page opens). */
+export function defaultAnim3D(): Anim3D {
+  return { moves: [], trigger: 'open', openAt: 60, order: 'together', repeat: true };
 }
 
 export function groupLayer(children: Layer[], name = 'Group'): GroupLayer {

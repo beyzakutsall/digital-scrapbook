@@ -4,6 +4,7 @@ import { maskPath } from '../lib/geometry';
 import { useAssetUrl } from '../lib/assets';
 import { getModule, type ModuleInstance } from '../engine/modules';
 import { TextView } from './TextView';
+import { ModelView } from './ModelView';
 import { InkView } from './InkView';
 import { CurlFlap, Gloss, MountDecor, PaperClips, TearCores, paperFilters, parallaxStyle } from './paperFx';
 import { ShapeView, naturalBlend, shapeUnitPath } from './ShapeView';
@@ -13,6 +14,8 @@ export interface RenderEnv {
   playing: boolean;
   /** Rendering for a still picture (page turn, export): no live iframes. */
   snapshot?: boolean;
+  /** The book reader's 3D stage draws the 3D models; the page only relays taps. */
+  stage3d?: boolean;
   onTextMeasure?: (id: string, h: number) => void;
   onModuleConfig?: (id: string, patch: Record<string, unknown>) => void;
 }
@@ -116,6 +119,7 @@ function Content({ l, env, split }: { l: Layer; env: RenderEnv; split?: boolean 
       }
       return <ModuleContent l={l} env={env} />;
     case 'ink': return <InkView l={l} playing={env.playing} />;
+    case 'model': return <ModelView l={l} env={env} />;
     case 'group':
       return (
         <div style={{ position: 'absolute', left: l.w / 2, top: l.h / 2, transformStyle: 'preserve-3d' }}>

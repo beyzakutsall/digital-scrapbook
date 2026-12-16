@@ -1,7 +1,7 @@
 // Builds the pre-loaded "Showcase" journal: a playable tour of everything the
 // app can do. Safe to run again (assets use fixed ids; a fresh journal is made).
 
-import { groupLayer, imageLayer, inkLayer, newPage, shapeLayer, textLayer, uid } from '../model/factory';
+import { groupLayer, imageLayer, inkLayer, modelLayer, newPage, shapeLayer, textLayer, uid } from '../model/factory';
 import type { AssetMeta, BehaviorSpec, CutPath, ImageLayer, Journal, Layer, ModuleLayer, Page, Popup, PopupPiece, ShapeLayer, Stroke, TextLayer } from '../model/types';
 import { tearSplit } from '../lib/cutpath';
 import { FASTENERS } from './fasteners';
@@ -737,6 +737,69 @@ function waterfallSpread(): Page {
   return p;
 }
 
+// ---- 3D: models from the app's own pack, pictures made 3D ----------------------------------
+
+const PACK_MODELS: [string, string][] = [
+  ['kelebek', 'Kelebek'], ['mantar', 'Mantar'], ['dal', 'Çiçekli dal'], ['balon', 'Sıcak hava balonu'], ['fincan', 'Fincan'],
+];
+
+/** Puts the app's own 3D models the showcase uses into the 3D library (from the bundled pack). */
+async function ensureModels() {
+  try {
+    const { modelsRepo } = await import('../models/store');
+    const { saveGlb } = await import('../models/loaders');
+    const have = new Set((await modelsRepo.list()).map((m) => m.id));
+    for (const [file, name] of PACK_MODELS) {
+      if (have.has(`pk-${file}`)) continue;
+      const r = await fetch(new URL(`packs/3d/${file}.glb`, window.location.href));
+      if (!r.ok) continue;
+      await saveGlb(await r.arrayBuffer(), { name, source: 'pack', author: 'Scrapbook', license: 'CC0 1.0' }, `pk-${file}`);
+    }
+  } catch (e) {
+    console.warn('showcase models', e);
+  }
+}
+
+function threeDSpread(): Page {
+  const p = newPage({ texture: 'watercolor', color: '#eef3f6', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'linen', color: '#f7efe4' };
+  const R = W;
+  const title = text('üç boyut', 600, 170, 120, 'Dancing Script', '#3b5a73', 900);
+  title.name = 'showcase-3d';
+
+  const fly = modelLayer({ modelId: 'pk-kelebek' }, 'Kelebek', 420, 320, 600, 700);
+  fly.z = 30;
+  fly.anim = {
+    clip: 'Kanat çırp', clipSpeed: 1.3, trigger: 'open', openAt: 60, order: 'together', repeat: true,
+    moves: [{ id: uid(), kind: 'float', speed: 0.35, amount: 40, delay: 0 }],
+    path: { pts: [0, 0, 60, 220, -160, 120, 380, 40, 90, 200, 260, 140, -160, 300, 100, -330, 80, 120, -200, -180, 80, 0, 0, 60], duration: 9, face: false },
+  };
+  const mush = modelLayer({ modelId: 'pk-mantar' }, 'Mantar', 300, 300, 330, 1400);
+  mush.anim = { trigger: 'tap', openAt: 60, order: 'together', repeat: false, moves: [{ id: uid(), kind: 'spring', speed: 0.8, amount: 30, delay: 0 }] };
+  const cup = modelLayer({ modelId: 'pk-fincan' }, 'Fincan', 320, 240, 880, 1430);
+  cup.rot3 = { x: 30, y: 0, z: 0 };
+  const say = text('kelebek kitap açılınca\nkalkar ve çizilmiş\nyolundan uçar.\nmantara dokun!', 860, 1080, 46, 'Caveat', '#3b5a73', 600);
+  say.h = 260;
+
+  const branch = modelLayer({ modelId: 'pk-dal' }, 'Çiçekli dal', 1150, 420, R + 640, 90);
+  branch.outOfEdges = true;
+  branch.anim = { trigger: 'loop', openAt: 60, order: 'together', repeat: true, moves: [{ id: uid(), kind: 'sway', speed: 0.3, amount: 3, delay: 0 }] };
+  const balloon = modelLayer({ modelId: 'pk-balon' }, 'Sıcak hava balonu', 300, 440, R + 930, 760);
+  balloon.anim = {
+    trigger: 'loop', openAt: 60, order: 'together', repeat: true,
+    moves: [{ id: uid(), kind: 'float', speed: 0.22, amount: 70, delay: 0 }, { id: uid(), kind: 'sway', speed: 0.4, amount: 4, delay: 0.5 }],
+  };
+  const photo = modelLayer({ gen: { kind: 'extrude', assetId: id('polaroid'), depth: 14, edge: '#f7f1e6', aw: 520, ah: 600 } }, 'Polaroid · 3D', 364, 420, R + 360, 860);
+  photo.t.rotation = -6;
+  photo.anim = { trigger: 'tilt', openAt: 60, order: 'together', repeat: true, moves: [{ id: uid(), kind: 'sway', speed: 0.5, amount: 6, delay: 0 }] };
+  const rose = modelLayer({ gen: { kind: 'vfold', assetId: id('rose'), layers: 3, spacing: 50, lean: 0, aw: 320, ah: 320 } }, 'Gül · V-katlama', 300, 300, R + 420, 1380);
+  const say2 = text('dal sayfanın üstünden taşar,\ngölgesi masaya düşer; kapanırken\nsayfanın içine katlanır.\nfotoğraf ve gül “3D pop-up’a çevir” ile yapıldı.', R + 860, 1400, 40, 'Caveat', '#7c2d12', 700);
+  say2.h = 300;
+  p.layers.push(title, say, fly, mush, cup, branch, balloon, photo, rose, say2,
+    text('Ekle → 3D modeller · bir modeli seç → Animasyon stüdyosu', W, 1680, 34, 'Patrick Hand', '#6f6254', 1900));
+  return p;
+}
+
 /** Spreads that came with later updates: [marker layer name, builder, where it goes]. */
 const LATER_SPREADS: [string, () => Page, number][] = [
   ['showcase-pens', pensSpread, 3],
@@ -744,6 +807,7 @@ const LATER_SPREADS: [string, () => Page, number][] = [
   ['showcase-boxes', boxesSpread, 5],
   ['showcase-tea', teaSpread, 6],
   ['showcase-waterfall', waterfallSpread, 7],
+  ['showcase-3d', threeDSpread, 8],
 ];
 
 /** Adds spreads that came with later updates to an existing Showcase book, keeping her changes. */
@@ -752,7 +816,10 @@ export async function upgradeShowcaseBook(j: Journal): Promise<boolean> {
   let changed = false;
   for (const [marker, build, at] of LATER_SPREADS) {
     if (j.pages.some((pg) => pg.layers.some((l) => l.name === marker))) continue;
-    if (!changed) await ensureAssets();
+    if (!changed) {
+      await ensureAssets();
+      await ensureModels();
+    }
     j.pages.splice(Math.min(at, j.pages.length), 0, build());
     changed = true;
   }
@@ -765,6 +832,7 @@ export async function upgradeShowcaseBook(j: Journal): Promise<boolean> {
 /** The Showcase as a two-page book (the default since the book update). */
 export async function createShowcaseBook(): Promise<Journal> {
   await ensureAssets();
+  await ensureModels();
   const now = Date.now();
   const single: Journal = {
     id: uid(), title: 'Showcase', pageW: W, pageH: H,
@@ -774,7 +842,7 @@ export async function createShowcaseBook(): Promise<Journal> {
   };
   const book = toSpreadCopy(single);
   book.title = 'Showcase book';
-  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread(), paperSpread(), boxesSpread(), teaSpread(), waterfallSpread());
+  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread(), paperSpread(), boxesSpread(), teaSpread(), waterfallSpread(), threeDSpread());
   await journalsRepo.save(book);
   return book;
 }

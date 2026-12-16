@@ -4,6 +4,7 @@ import { Share } from '@capacitor/share';
 import type { AssetMeta, Journal, Palette } from '../model/types';
 import { backend, blobToBase64, isNative } from './backend';
 import { assetsRepo, journalsRepo, palettesRepo } from './repo';
+import { modelsRepo, type ModelMeta } from '../models/store';
 
 const FORMAT = 'digital-scrapbook-backup';
 const VERSION = 1;
@@ -24,6 +25,16 @@ export async function exportBackup(onProgress?: (msg: string) => void): Promise<
     if (b) zip.file(`blobs/${a.id}`, b);
   }
   zip.file('assets.json', JSON.stringify(assets));
+  // the 3D library: models and their pictures (with their credit lines)
+  const models = await modelsRepo.list();
+  for (const m of models) {
+    onProgress?.(`3D modeller ${++n - assets.length}/${models.length}`);
+    const glb = await modelsRepo.glb(m.id);
+    if (glb) zip.file(`models/${m.id}.glb`, glb);
+    const png = await backend.readBlob(`models/${m.id}.png`, 'image/png').catch(() => null);
+    if (png) zip.file(`models/${m.id}.png`, png);
+  }
+  zip.file('models.json', JSON.stringify(models));
   zip.file('palettes.json', JSON.stringify(await palettesRepo.list()));
   zip.file('manifest.json', JSON.stringify({ format: FORMAT, version: VERSION, createdAt: Date.now() }));
 
@@ -72,6 +83,15 @@ export async function importBackup(file: Blob, onProgress?: (msg: string) => voi
   const existing = await assetsRepo.list();
   const ids = new Set(incomingAssets.map((a) => a.id));
   await assetsRepo.replaceIndex([...incomingAssets, ...existing.filter((a) => !ids.has(a.id))]);
+
+  const incomingModels: ModelMeta[] = JSON.parse((await zip.file('models.json')?.async('string')) ?? '[]');
+  for (const m of incomingModels) {
+    const glb = zip.file(`models/${m.id}.glb`);
+    if (!glb) continue;
+    const png = zip.file(`models/${m.id}.png`);
+    await modelsRepo.put(m, new Blob([await glb.async('arraybuffer')], { type: 'model/gltf-binary' }),
+      png ? new Blob([await png.async('arraybuffer')], { type: 'image/png' }) : null);
+  }
 
   const journalFiles = Object.keys(zip.files).filter((p) => p.startsWith('journals/') && p.endsWith('.json'));
   for (const p of journalFiles) {

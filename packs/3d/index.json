@@ -1,0 +1,143 @@
+{
+ "version": 1,
+ "models": [
+  {
+   "id": "pk-kelebek",
+   "file": "3d/kelebek.glb",
+   "thumb": "3d/kelebek.png",
+   "name": "Kelebek",
+   "category": "Hayvanlar",
+   "tags": [
+    "butterfly",
+    "kelebek",
+    "böcek",
+    "insect"
+   ],
+   "clips": [
+    "Kanat çırp"
+   ],
+   "bytes": 49812,
+   "license": "CC0 1.0",
+   "author": "Scrapbook"
+  },
+  {
+   "id": "pk-kus",
+   "file": "3d/kus.glb",
+   "thumb": "3d/kus.png",
+   "name": "Kuş",
+   "category": "Hayvanlar",
+   "tags": [
+    "bird",
+    "kuş",
+    "kus"
+   ],
+   "clips": [
+    "Kanat çırp"
+   ],
+   "bytes": 44296,
+   "license": "CC0 1.0",
+   "author": "Scrapbook"
+  },
+  {
+   "id": "pk-dal",
+   "file": "3d/dal.glb",
+   "thumb": "3d/dal.png",
+   "name": "Çiçekli dal",
+   "category": "Doğa",
+   "tags": [
+    "branch",
+    "dal",
+    "blossom",
+    "çiçek",
+    "flower",
+    "sakura"
+   ],
+   "clips": [],
+   "bytes": 118184,
+   "license": "CC0 1.0",
+   "author": "Scrapbook"
+  },
+  {
+   "id": "pk-mantar",
+   "file": "3d/mantar.glb",
+   "thumb": "3d/mantar.png",
+   "name": "Mantar",
+   "category": "Doğa",
+   "tags": [
+    "mushroom",
+    "mantar"
+   ],
+   "clips": [],
+   "bytes": 66876,
+   "license": "CC0 1.0",
+   "author": "Scrapbook"
+  },
+  {
+   "id": "pk-balon",
+   "file": "3d/balon.glb",
+   "thumb": "3d/balon.png",
+   "name": "Sıcak hava balonu",
+   "category": "Taşıtlar",
+   "tags": [
+    "balloon",
+    "balon",
+    "hot air"
+   ],
+   "clips": [],
+   "bytes": 50748,
+   "license": "CC0 1.0",
+   "author": "Scrapbook"
+  },
+  {
+   "id": "pk-kagit-gemi",
+   "file": "3d/kagit-gemi.glb",
+   "thumb": "3d/kagit-gemi.png",
+   "name": "Kağıt gemi",
+   "category": "Taşıtlar",
+   "tags": [
+    "paper boat",
+    "boat",
+    "gemi",
+    "kağıt"
+   ],
+   "clips": [],
+   "bytes": 5812,
+   "license": "CC0 1.0",
+   "author": "Scrapbook"
+  },
+  {
+   "id": "pk-fincan",
+   "file": "3d/fincan.glb",
+   "thumb": "3d/fincan.png",
+   "name": "Fincan",
+   "category": "Ev",
+   "tags": [
+    "teacup",
+    "cup",
+    "fincan",
+    "çay",
+    "tea"
+   ],
+   "clips": [],
+   "bytes": 44860,
+   "license": "CC0 1.0",
+   "author": "Scrapbook"
+  },
+  {
+   "id": "pk-yildiz",
+   "file": "3d/yildiz.glb",
+   "thumb": "3d/yildiz.png",
+   "name": "Yıldız",
+   "category": "Nesneler",
+   "tags": [
+    "star",
+    "yıldız",
+    "yildiz"
+   ],
+   "clips": [],
+   "bytes": 16264,
+   "license": "CC0 1.0",
+   "author": "Scrapbook"
+  }
+ ]
+}

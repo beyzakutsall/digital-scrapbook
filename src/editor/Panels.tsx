@@ -155,6 +155,11 @@ export function AddPanel() {
   const jitter = () => (Math.random() - 0.5) * 120;
   return (
     <Sheet title="Ekle" onClose={() => s.setPanel('shapes')}>
+      <Section title="3D modeller">
+        <button className="btn big-3d" onClick={() => s.setPanel('models')}>
+          <span>🧊</span><b>3D model kitaplığı</b><small>kelebek, çiçek, balon… ya da kendi .glb dosyan</small>
+        </button>
+      </Section>
       <Section title="Yazı">
         <div className="font-grid">
           {FONTS.slice(0, 6).map((f) => (

@@ -16,6 +16,8 @@ import { Icon } from '../ui/Icon';
 import { Segmented } from '../ui/controls';
 import type { Blade } from '../lib/scissors';
 import { tr } from '../i18n/tr';
+import { ModelLibrary } from './ModelLibrary';
+import { AnimationStudio } from './AnimationStudio';
 import { Preview3D } from './Preview3D';
 
 const RAIL: { panel: Panel; icon: string; label: string }[] = [
@@ -226,6 +228,8 @@ export function Editor() {
           {panel === 'assets' && <AssetsPanel />}
           {panel === 'paper' && <PaperPanel />}
           {panel === 'shapes' && <AddPanel />}
+          {panel === 'models' && <ModelLibrary />}
+          {panel === 'anim3d' && <AnimationStudio />}
           {panel === 'palettes' && <PalettesPanel />}
           {panel === 'pages' && <PagesPanel />}
           {panel === 'cover' && <CoverPanel />}

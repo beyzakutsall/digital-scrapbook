@@ -6,6 +6,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
+import { modelsOf } from '../book/modelSet';
 import { BookStage } from '../book/BookStage';
 import { AssetTextures } from '../book/popupTextures';
 import { spreadPicture } from '../book/composer';
@@ -54,7 +55,10 @@ export function Preview3D({ mode, onClose }: { mode: 'view' | 'popups'; onClose:
       pageW: journal.pageW, pageH: journal.pageH, scale: Math.round(Math.min(2, k * dpr) * 20) / 20,
       holes: spread ? holesFor(journal.pages, pageIndex, journal.pageW) : [], urgent: true, pages,
     });
-    st.showStill({ left: spread ? pic.left : null, right: pic.right, lifted: pic.lifted, popups: spread ? page.popups ?? [] : [] });
+    st.showStill({
+      left: spread ? pic.left : null, right: pic.right, lifted: pic.lifted, popups: spread ? page.popups ?? [] : [],
+      models: modelsOf(page, journal.pageW, pages),
+    });
     st.setOrbit(orbit.current.yaw, orbit.current.pitch);
     const off = pic.subscribe(() => st.refresh());
     let raf = 0, prev = performance.now();
@@ -117,6 +121,8 @@ export function Preview3D({ mode, onClose }: { mode: 'view' | 'popups'; onClose:
       play('pop', { volume: 0.5 });
       return;
     }
+    const model = st && rect ? st.pickModel(e.clientX, e.clientY, rect) : null;
+    if (model && st) st.tapModel(model);
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, ...orbit.current };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   };
