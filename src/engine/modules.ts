@@ -10,6 +10,8 @@ export interface ModuleContext {
   width: number;
   height: number;
   config: Record<string, unknown>;
+  /** The layer this module lives in. */
+  layerId?: string;
   /** Persist interactive state (e.g. a scratched-off mask) into the layer config. */
   saveConfig(patch: Record<string, unknown>): void;
 }

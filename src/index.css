@@ -456,3 +456,16 @@ textarea.text-edit { font-size: 22px; resize: vertical; }
 .cut-edit { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .cut-edit .cut-pt { pointer-events: auto; cursor: grab; touch-action: none; }
 .hole-row { border-top: 1px solid var(--line, rgba(0,0,0,.08)); padding-top: 8px; margin-top: 8px; }
+
+/* developer counter in the reader */
+.dev-stats { position: absolute; left: 12px; top: 10px; z-index: 30; font: 600 12px/1.3 ui-monospace, monospace; color: #3b2a1a;
+  background: rgba(255,250,240,.88); border-radius: 8px; padding: 6px 9px; pointer-events: none; max-width: 70vw; }
+
+/* Canlı 3D önizleme over the editing canvas */
+.preview3d { position: absolute; inset: 0; z-index: 40; touch-action: none;
+  background: radial-gradient(ellipse at 50% 40%, #f3ead9 0%, #ddcfb7 70%, #cdbd9f 100%); }
+.preview3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.preview3d-bar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+  background: rgba(255,250,240,.94); border-radius: 16px; padding: 8px 12px 8px 16px; box-shadow: 0 6px 20px rgba(60,40,20,.18); max-width: calc(100% - 32px); flex-wrap: wrap; }
+.preview3d-angle { width: 220px; }
+.preview3d-angle .field { margin: 0; }

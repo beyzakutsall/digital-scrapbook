@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore, type Panel } from '../state/store';
 import { EditorCanvas } from './EditorCanvas';
 import { Inspector } from './Inspector';
@@ -16,6 +16,7 @@ import { Icon } from '../ui/Icon';
 import { Segmented } from '../ui/controls';
 import type { Blade } from '../lib/scissors';
 import { tr } from '../i18n/tr';
+import { Preview3D } from './Preview3D';
 
 const RAIL: { panel: Panel; icon: string; label: string }[] = [
   { panel: 'shapes', icon: 'plus', label: 'Ekle' },
@@ -107,6 +108,7 @@ function SelectionBar() {
 
 export function Editor() {
   const journal = useStore((s) => s.journal)!;
+  const [preview3d, setPreview3d] = useState(false);
   const panel = useStore((s) => s.panel);
   const mode = useStore((s) => s.mode);
   const pageIndex = useStore((s) => s.pageIndex);
@@ -170,6 +172,10 @@ export function Editor() {
             <button className={`icon-btn ${tool === 'eyedropper' ? 'on' : ''}`} onClick={() => tool === 'eyedropper' ? s.setTool('select') : s.startEyedrop(null)} aria-label="Renk damlalığı">
               <Icon name="dropper" />
             </button>
+            <button className={`icon-btn ${preview3d ? 'on' : ''}`} title="Canlı 3D önizleme" aria-label="Canlı 3D önizleme"
+              onClick={() => { void s.flushSave(); setPreview3d((v) => !v); }}>
+              <Icon name="cube" />
+            </button>
             <button
               className={`icon-btn ${stylusOnly ? 'on' : ''}`}
               title="Kalem modu: parmaklar yalnızca kaydırır ve yakınlaştırır, düzenleme kalemle"
@@ -213,6 +219,7 @@ export function Editor() {
             <PathEditBar />
             <ScissorsBar />
             <CutEditBar />
+            {preview3d && <Preview3D onClose={() => setPreview3d(false)} />}
           </div>
           {panel === 'inspector' && <Inspector />}
           {panel === 'layers' && <LayersPanel />}

@@ -65,7 +65,7 @@ function ModuleContent({ l, env }: { l: ModuleLayer; env: RenderEnv }) {
   const inst = useRef<ModuleInstance | null>(null);
   const def = getModule(l.moduleId);
   const ctx = {
-    playing: env.playing, width: l.w, height: l.h, config: l.config,
+    playing: env.playing, width: l.w, height: l.h, config: l.config, layerId: l.id,
     saveConfig: (patch: Record<string, unknown>) => env.onModuleConfig?.(l.id, patch),
   };
   useEffect(() => {

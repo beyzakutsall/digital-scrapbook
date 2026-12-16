@@ -5,6 +5,7 @@
 import { registerModule } from '../modules';
 import { play, type Sfx } from '../../fx/sound';
 import { haptic, type HapticKind } from '../../fx/haptics';
+import { registerFrameSource, storeFrame } from '../frames';
 
 const SDK = `
 <script>
@@ -24,7 +25,32 @@ const SDK = `
     if (d.type === 'playing') { sb.playing = d.playing; emit('playing', d.playing); }
     if (d.type === 'tilt') emit('tilt', { x: d.x, y: d.y });
     if (d.type === 'night') emit('night', d.on);
+    if (d.type === 'frame') snap(d.id);
   });
+  // a picture of the box for the book's page turn: its canvases over a picture of its page
+  function snap(id) {
+    var W = innerWidth, H = innerHeight, out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    var g = out.getContext('2d');
+    function finish() {
+      try {
+        Array.prototype.forEach.call(document.querySelectorAll('canvas'), function (c) {
+          var r = c.getBoundingClientRect();
+          if (r.width && r.height) g.drawImage(c, r.left, r.top, r.width, r.height);
+        });
+        parent.postMessage({ __sb: 1, type: 'frame', id: id, url: out.toDataURL('image/png') }, '*');
+      } catch (e) { parent.postMessage({ __sb: 1, type: 'frame', id: id, url: null }, '*'); }
+    }
+    try {
+      if (sb.frame) { var u = sb.frame(); parent.postMessage({ __sb: 1, type: 'frame', id: id, url: u || null }, '*'); return; }
+      var html = new XMLSerializer().serializeToString(document.documentElement);
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject width="100%" height="100%">' + html + '</foreignObject></svg>';
+      var img = new Image();
+      img.onload = function () { try { g.drawImage(img, 0, 0); g.getImageData(0, 0, 1, 1); } catch (e) { g.clearRect(0, 0, W, H); } finish(); };
+      img.onerror = finish;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    } catch (e) { finish(); }
+  }
 })();
 </script>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:transparent;-webkit-user-select:none;user-select:none;touch-action:none}</style>`;
@@ -65,6 +91,9 @@ registerModule({
         if (json.length < 200_000) ctx.saveConfig({ state: JSON.parse(json) });
       } else if (d.type === 'sound' && d.name && SOUNDS.has(d.name)) {
         play(d.name as Sfx, { pitch: Number(d.opts?.pitch) || 1, volume: Math.min(1, Number(d.opts?.volume) || 1) });
+      } else if (d.type === 'frame' && typeof (d as { url?: unknown }).url === 'string' && ctx.layerId) {
+        const url = (d as { url: string }).url;
+        if (url.startsWith('data:image/png;base64,') && url.length < 8_000_000) storeFrame(ctx.layerId, url);
       } else if (d.type === 'haptic') {
         haptic((['tick', 'light', 'medium', 'heavy', 'success', 'warning'].includes(String(d.kind)) ? d.kind : 'light') as HapticKind);
       }
@@ -75,6 +104,9 @@ registerModule({
       frame.contentWindow?.postMessage({ __sb: 1, type: 'tilt', x: Math.max(-1, Math.min(1, e.gamma / 30)), y: Math.max(-1, Math.min(1, (e.beta - 40) / 30)) }, '*');
     };
     window.addEventListener('deviceorientation', onTilt);
+    const unregister = ctx.layerId && ctx.playing
+      ? registerFrameSource(ctx.layerId, () => frame.contentWindow?.postMessage({ __sb: 1, type: 'frame', id: 1 }, '*'))
+      : () => undefined;
 
     return {
       update(c) {
@@ -90,6 +122,7 @@ registerModule({
         }
       },
       destroy() {
+        unregister();
         window.removeEventListener('message', onMsg);
         window.removeEventListener('deviceorientation', onTilt);
         frame.remove();

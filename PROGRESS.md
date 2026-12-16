@@ -49,3 +49,15 @@
 | M5 — the whole interface in Turkish (rail, panels, inspector, library, settings, reader, notices, interactions, modules, pens, lettering looks); the Inspector in three tabs (Stil · Kağıt · Etkileşim), the Pop-up panel in Pop-up’lar / Sayfa penceresi and Şekil · Parçalar · Zamanlama (with “spread the timing” for a whole bouquet); handles on the page: peel a corner (paper rustle and haptic ticks that follow the pen’s speed) and lift a piece off the page; cut-away parts and windows let touches through to what is underneath; ring binding as a second Cover option (holes along the inner edges, metal rings over the gutter, no ribbon) — 3D rings follow in 5.3 | ✅ |
 | Deferred on purpose: moving pop-up pieces directly on the page → Faz 5.3 (pop-up editing moves onto the main canvas in 3D there) | — |
 
+### Faz 5.2 — live 3D page, no whole-spread snapshots
+
+| Milestone | Status |
+|---|---|
+| Layer rasterizer: every layer is its own picture, keyed by a hash of its content (moving, turning or resizing never re-draws it); pictures are made in batches (laid side by side off-screen, captured once, cut apart) and kept in a 180 MB least-recently-used cache; warm-ups pause while a page is turning | ✅ |
+| Spread composer: paper + layer pictures put together with canvas drawing (blend modes, opacity, page-space lift shadows, windows cut through); a turn starts at once with what is ready and fills in as pictures arrive | ✅ |
+| 3D stage: pop-dots, high lifts and flaps are rigid cards standing off the paper — on the curling leaf (both sides) and on the pages under it — each with a soft contact shadow on the paper below; the light follows the tablet's tilt (folds and curls change tone, a flat page keeps its colour) | ✅ |
+| Magic boxes send a picture of themselves (their canvases over a picture of their page) every few seconds and on touch, so a turn shows their latest look instead of a placeholder | ✅ |
+| Developer counter (Settings → Performans): frame rate while turning, texture memory, pictures made / served from cache, last batch time | ✅ |
+| Edit → Canlı 3D önizleme (cube button): the page in 3D over the editing canvas, pieces at their heights with shadows, pop-ups standing; drag to turn the book, double-tap to look from above, “Kitap açısı” folds the left page from 90° to 180°; closing keeps selection and zoom | ✅ |
+| Note: the leaf curl stays on the CPU (616 vertices, well under a millisecond); the plan's shader move gave nothing measurable, so it was left out | — |
+

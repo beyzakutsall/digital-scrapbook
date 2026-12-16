@@ -93,6 +93,10 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               options={[{ value: 'high', label: 'En güzel' }, { value: 'balanced', label: 'Dengeli' }, { value: 'battery', label: 'Pil tasarrufu' }]}
               onChange={(v) => s.updateSettings({ quality: v })}
             />
+            <label className="field check">
+              <input type="checkbox" checked={settings.devStats} onChange={(e) => s.updateSettings({ devStats: e.target.checked })} />
+              <span>Geliştirici sayacı: okurken kare hızı ve doku belleği</span>
+            </label>
           </Section>
           <UpdatesSection />
         </Sheet>

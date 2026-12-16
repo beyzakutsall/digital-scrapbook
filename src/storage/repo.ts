@@ -111,6 +111,8 @@ export interface Settings {
   canvaProxy: string;       // base URL of the Canva sign-in helper (optional)
   pen: PenSettings;
   lastFont: string;          // the font new text boxes start with
+  devStats: boolean;         // frame time + texture memory counter while reading
+  polyPizzaKey: string;      // the user's own Poly Pizza API key (3D model search)
 }
 
 export interface PenSettings {
@@ -127,6 +129,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: false, soundVolume: 0.7, haptics: true, quality: 'high', autoUpdate: true, showcaseVersion: 1, canvaProxy: '',
   pen: { type: 'gel', color: '#2b2b2b', size: 7, opacity: 1, rainbow: null, sizes: {} },
   lastFont: 'Caveat',
+  devStats: false,
+  polyPizzaKey: '',
 };
 
 export const settingsRepo = {

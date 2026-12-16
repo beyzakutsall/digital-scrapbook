@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { curlPoint, profile, spineAngle, type CurlParams, type Silhouette } from './curl';
 import type { Popup, PopupPiece } from '../model/types';
+import type { Lifted } from './composer';
+import { LiftedSet, flatSurface, type Surface } from './liftedLayers';
 
 const SEG_X = 44;
 const SEG_Y = 14;
@@ -253,6 +255,16 @@ export interface FlipSetup {
   /** Pop-ups glued between the left page and the leaf, and between the leaf and the right page. */
   popupsLeftOfLeaf: Popup[];
   popupsRightOfLeaf: Popup[];
+  /** Pieces standing off: on the leaf's two sides and on the pages lying under it. */
+  lifted?: { front: Lifted[]; back: Lifted[]; under: Lifted[] };
+}
+
+/** A spread shown still in 3D (the editor's live preview). */
+export interface StillSetup {
+  left: HTMLCanvasElement | null;
+  right: HTMLCanvasElement | null;
+  lifted: Lifted[];
+  popups: Popup[];
 }
 
 export class BookStage {
@@ -264,7 +276,16 @@ export class BookStage {
   private k = 1;      // px per page unit
   private viewW = 0;
   private leftPage: THREE.Mesh;
+  private leftHinge = new THREE.Group();
   private rightPage: THREE.Mesh;
+  private liftFront: LiftedSet | null = null;
+  private liftBack: LiftedSet | null = null;
+  private liftUnder: LiftedSet | null = null;
+  /** Still view (editor preview): left page angle and the orbiting camera. */
+  private still = false;
+  private phiL = Math.PI;
+  private orbit = { yaw: 0, pitch: 0 };
+  private D = 1000;
   private shadowCatcher: THREE.Mesh;
   private leaf: THREE.Group;
   private leafGeo: THREE.BufferGeometry;
@@ -302,10 +323,13 @@ export class BookStage {
     const basic = () => new THREE.MeshBasicMaterial({ transparent: true });
     this.leftPage = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), basic());
     this.rightPage = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), basic());
-    this.shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.3 }));
+    // the shadow catcher only darkens: it must never hide the pages lying under it
+    this.shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false }));
     this.shadowCatcher.receiveShadow = true;
+    this.shadowCatcher.renderOrder = 1;
     this.shadowCatcher.position.z = 0.2;
-    this.scene.add(this.leftPage, this.rightPage, this.shadowCatcher);
+    this.leftHinge.add(this.leftPage);
+    this.scene.add(this.leftHinge, this.rightPage, this.shadowCatcher);
 
     this.leafGeo = new THREE.PlaneGeometry(1, 1, SEG_X, SEG_Y);
     // alphaTest: windows cut in a page stay see-through while it turns
@@ -328,6 +352,7 @@ export class BookStage {
     this.k = k;
     this.renderer.setSize(viewW, viewH, false);
     const D = Math.max(pageH, pageW) * 3.6;
+    this.D = D;
     this.camera.fov = (2 * Math.atan(viewH / 2 / D) * 180) / Math.PI;
     this.camera.aspect = viewW / viewH;
     this.camera.position.set(0, 0, D);
@@ -398,12 +423,112 @@ export class BookStage {
     this.rigsRight = right.map(mk);
   }
 
+  private setLifted(front: Lifted[], back: Lifted[], under: Lifted[]) {
+    for (const s of [this.liftFront, this.liftBack, this.liftUnder]) {
+      if (!s) continue;
+      this.scene.remove(s.group);
+      s.dispose();
+    }
+    const mk = (items: Lifted[]) => {
+      if (!items.length) return null;
+      const set = new LiftedSet(items, this.k);
+      this.scene.add(set.group);
+      return set;
+    };
+    this.liftFront = mk(front);
+    this.liftBack = mk(back);
+    this.liftUnder = mk(under);
+  }
+
   /** Resting state: only the pop-ups of the open spread are drawn (DOM shows the pages). */
   showResting(popups: Popup[]) {
     this.flipping = false;
+    this.still = false;
     this.leaf.visible = false;
     this.leftPage.visible = this.rightPage.visible = false;
     this.setRigs(popups, []);
+    this.setLifted([], [], []);
+    this.setOrbit(0, 0);
+    this.setBookAngle(Math.PI);
+  }
+
+  /** The editor's live 3D preview: both pages, pieces at their heights, pop-ups standing. */
+  showStill(s: StillSetup) {
+    this.flipping = false;
+    this.still = true;
+    this.leaf.visible = false;
+    this.setPlane(this.leftPage, s.left);
+    this.setPlane(this.rightPage, s.right);
+    this.setRigs(s.popups, []);
+    this.setLifted([], [], s.lifted);
+  }
+
+  /** Angle of the left page in the still view (π = book lying open flat). */
+  setBookAngle(phiL: number) {
+    this.phiL = Math.max(Math.PI / 2, Math.min(Math.PI, phiL));
+    this.leftHinge.rotation.y = Math.PI - this.phiL;
+  }
+
+  /** Orbits the camera around the book (radians); 0, 0 = straight down onto the pages. */
+  setOrbit(yaw: number, pitch: number) {
+    this.orbit = { yaw, pitch };
+    const D = this.D * (yaw || pitch ? 1.12 : 1);
+    this.camera.position.set(D * Math.sin(yaw) * Math.cos(pitch), -D * Math.sin(pitch), D * Math.cos(yaw) * Math.cos(pitch));
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(0, 0, 0);
+  }
+
+  get isStill() {
+    return this.still;
+  }
+
+  get orbitAngles() {
+    return this.orbit;
+  }
+
+  /** Re-reads page pictures that were still filling in. */
+  refresh() {
+    for (const m of [this.leftPage, this.rightPage]) {
+      const t = (m.material as THREE.MeshBasicMaterial).map;
+      if (t) t.needsUpdate = true;
+    }
+    for (const mat of [this.leafFront, this.leafBack]) if (mat.map) mat.map.needsUpdate = true;
+    this.liftFront?.sync();
+    this.liftBack?.sync();
+    this.liftUnder?.sync();
+  }
+
+  /** A point on the turning leaf and its directions. u: 0 at the spine … 1 at the edge. */
+  private leafPoint(u: number, y: number) {
+    const [x, z] = curlPoint(this.curl, u, y / this.H, this.W);
+    return new THREE.Vector3(x, y, z + 0.8 + Math.sin(this.curl.a) * 2);
+  }
+
+  private leafSurface(back: boolean): Surface {
+    return (px, py) => {
+      const k = this.k, W = this.W;
+      const y = this.H / 2 - py * k;
+      const du = 0.004, dy = this.H * 0.004;
+      const u = Math.min(1 - du, Math.max(du, back ? (W - px * k) / W : (px * k) / W));
+      const p = this.leafPoint(u, y);
+      const tu = this.leafPoint(u + du, y).sub(this.leafPoint(u - du, y)).normalize();
+      const ty = this.leafPoint(u, y + dy).sub(this.leafPoint(u, y - dy)).normalize();
+      const n = new THREE.Vector3().crossVectors(tu, ty).normalize();
+      const X = back ? tu.negate() : tu;
+      const Z = back ? n.negate() : n;
+      return { p, x: X, y: new THREE.Vector3().crossVectors(Z, X), z: Z };
+    };
+  }
+
+  /** Flat pages, the left one turned up on its hinge in the still view. */
+  private pageSurface(side: 0 | 1): Surface {
+    const flat = flatSurface(side, this.W, this.H, this.k, 0.3);
+    if (side === 1 || this.leftHinge.rotation.y === 0) return flat;
+    const q = this.leftHinge.quaternion;
+    return (x, y) => {
+      const f = flat(x, y);
+      return { p: f.p.clone().applyQuaternion(q), x: f.x.clone().applyQuaternion(q), y: f.y.clone().applyQuaternion(q), z: f.z.clone().applyQuaternion(q) };
+    };
   }
 
   get hasPopups() {
@@ -421,6 +546,7 @@ export class BookStage {
     this.leafFront.needsUpdate = this.leafBack.needsUpdate = true;
     this.leaf.visible = true;
     this.setRigs(f.popupsLeftOfLeaf, f.popupsRightOfLeaf);
+    this.setLifted(f.lifted?.front ?? [], f.lifted?.back ?? [], f.lifted?.under ?? []);
   }
 
   setCurl(a: number, twist: number, bend = 0.9) {
@@ -481,7 +607,20 @@ export class BookStage {
       for (const r of this.rigsLeft) r.layout(phiLeaf, Math.PI, dt, this.tilt, wedgeL);
       for (const r of this.rigsRight) r.layout(0, Math.min(phiLeaf, Math.max(0, polar(r.reach) - 0.03)), dt, this.tilt, wedgeR);
     } else {
-      for (const r of this.rigsLeft) r.layout(0, Math.PI, dt, this.tilt);
+      for (const r of this.rigsLeft) r.layout(0, this.phiL, dt, this.tilt);
+    }
+    if (this.flipping) {
+      const front = this.leafSurface(false), back = this.leafSurface(true);
+      this.liftFront?.place(() => front, this.tilt);
+      this.liftBack?.place(() => back, this.tilt);
+    }
+    this.liftUnder?.place((side) => this.pageSurface(side), this.tilt);
+    // the light follows the tablet: tilting it moves the sun, so folds and curls change tone
+    // (a flat page keeps its exact colour: the ambient makes up for the sun's angle)
+    if (this.viewW) {
+      this.sun.position.set(-this.W * (0.5 - this.tilt.x * 0.9), this.H * (0.7 - this.tilt.y * 0.9), this.D * 0.8);
+      const ndl = this.sun.position.clone().normalize().z;
+      this.ambient.intensity = Math.PI - this.sun.intensity * ndl;
     }
     // (tilt parallax is applied to the pop-up pieces, not the camera, so the 3D layer
     // stays pixel-aligned with the live DOM pages underneath)

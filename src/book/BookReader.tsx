@@ -14,7 +14,9 @@ import { Icon } from '../ui/Icon';
 import { BookStage, type FlipSetup } from './BookStage';
 import { AssetTextures } from './popupTextures';
 import { angleForEdgeX } from './curl';
-import { snapshotPage, splitSpread } from '../render/snapshot';
+import { spreadPicture, type SpreadPicture } from './composer';
+import { requestFrames } from '../engine/frames';
+import { onRasterStats, rasterStats, setTurning } from './LayerRasterizer';
 import { play } from '../fx/sound';
 import { haptic } from '../fx/haptics';
 import { holesFor } from '../lib/windows';
@@ -30,12 +32,6 @@ interface FlipState {
   anim: { from: number; to: number; t0: number; dur: number } | null;
 }
 
-const splitCache = new WeakMap<HTMLCanvasElement, [HTMLCanvasElement, HTMLCanvasElement]>();
-const halves = (c: HTMLCanvasElement) => {
-  let h = splitCache.get(c);
-  if (!h) splitCache.set(c, (h = splitSpread(c)));
-  return h;
-};
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -116,21 +112,45 @@ function Ribbon({ H, color, tilt }: { H: number; color: string; tilt: () => { x:
   );
 }
 
-/** A page picture shown under the live spread (seen through its windows). */
-function SnapHalf({ c, style }: { c: HTMLCanvasElement; style: React.CSSProperties }) {
+/** A page picture shown under the live spread (seen through its windows); fills in as it arrives. */
+function SnapHalf({ pic, side, style }: { pic: SpreadPicture; side: 0 | 1; style: React.CSSProperties }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const el = ref.current!;
-    el.width = c.width;
-    el.height = c.height;
-    el.getContext('2d')!.drawImage(c, 0, 0);
-  }, [c]);
+    const draw = () => {
+      const el = ref.current;
+      if (!el) return;
+      const c = side ? pic.right : pic.left;
+      el.width = c.width;
+      el.height = c.height;
+      el.getContext('2d')!.drawImage(c, 0, 0);
+    };
+    draw();
+    return pic.subscribe(draw);
+  }, [pic, side]);
   return <canvas ref={ref} style={{ position: 'absolute', top: 0, ...style }} />;
+}
+
+/** Developer counter: frame time while turning, and what the layer pictures cost. */
+function DevStats({ fps }: { fps: React.MutableRefObject<number> }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 500);
+    const off = onRasterStats(() => tick((n) => n + 1));
+    return () => { clearInterval(id); off(); };
+  }, []);
+  return (
+    <div className="dev-stats">
+      {fps.current ? `${Math.round(fps.current)} fps` : '— fps'} · doku {Math.round(rasterStats.bytes / 1048576)} MB ({rasterStats.entries})
+      · basılan {rasterStats.made} · önbellekten {rasterStats.hits} · son parti {rasterStats.lastMs} ms
+    </div>
+  );
 }
 
 export function BookReader() {
   const journal = useStore((s) => s.journal)!;
   const quality = useStore((s) => s.settings.quality);
+  const devStats = useStore((s) => s.settings.devStats);
+  const fps = useRef(0);
   const startPage = useStore((s) => s.pageIndex);
   const last = journal.pages.length - 1;
   const [pos, setPos] = useState(Math.min(startPage, last));
@@ -205,26 +225,19 @@ export function BookReader() {
     if (pos >= 0 && pos !== useStore.getState().pageIndex) useStore.getState().setPage(pos);
   }, [pos]);
 
-  // ---- snapshots ------------------------------------------------------------------
-  const snap = (i: number) =>
-    snapshotPage(journal.pages[i], journal.pageW * 2, journal.pageH, snapScale, holesFor(journal.pages, i, journal.pageW)).then(halves);
+  // ---- page pictures (composed from cached layer pictures) ------------------------------
+  const pic = (i: number, urgent = false) => {
+    const pages = useStore.getState().journal?.pages ?? journal.pages;
+    return spreadPicture(pages[i], { pageW: journal.pageW, pageH: journal.pageH, scale: snapScale, holes: holesFor(pages, i, journal.pageW), urgent });
+  };
+
+  if (import.meta.env.DEV) (window as unknown as { __pic: typeof pic }).__pic = pic;
 
   // what shows through windows cut in this spread: the next right page / the previous left page
-  const [under, setUnder] = useState<{ left?: HTMLCanvasElement; right?: HTMLCanvasElement }>({});
   const holes = pos >= 0 ? holesFor(journal.pages, pos, journal.pageW) : [];
-  useEffect(() => {
-    setUnder({});
-    if (pos < 0) return;
-    let alive = true;
-    if ((journal.pages[pos]?.windows ?? []).length && pos + 1 <= last) {
-      void snap(pos + 1).then(([, r]) => alive && setUnder((u) => ({ ...u, right: r }))).catch(() => undefined);
-    }
-    if ((journal.pages[pos - 1]?.windows ?? []).length) {
-      void snap(pos - 1).then(([l]) => alive && setUnder((u) => ({ ...u, left: l }))).catch(() => undefined);
-    }
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pos, journal.pages, snapScale]);
+  const underRight = pos >= 0 && (journal.pages[pos]?.windows ?? []).length && pos + 1 <= last ? pic(pos + 1) : null;
+  const underLeft = pos >= 0 && (journal.pages[pos - 1]?.windows ?? []).length ? pic(pos - 1) : null;
+  const under = { left: underLeft, right: underRight };
   const coverCache = useRef<{ key: unknown; c: Promise<HTMLCanvasElement> } | null>(null);
   const coverSnap = () => {
     if (coverCache.current?.key === journal.cover && coverEl.current) return coverCache.current.c;
@@ -236,28 +249,53 @@ export function BookReader() {
     return c;
   };
 
-  // warm the neighbours once the live page has settled
+  // warm the neighbours once the live page has settled; magic boxes send a picture of
+  // themselves now and then, so a turn always shows their latest look
   useEffect(() => {
     const t = setTimeout(() => {
-      for (const i of [pos + 1, pos - 1, pos]) if (i >= 0 && i <= last) void snap(i).catch(() => undefined);
+      for (const i of [pos, pos + 1, pos - 1]) if (i >= 0 && i <= last) pic(i);
       if (pos <= 0) void coverSnap().catch(() => undefined);
-    }, 450);
-    return () => clearTimeout(t);
+    }, 300);
+    const boxes = pos >= 0 && journal.pages[pos]?.layers.some((l) => l.kind === 'module' && l.moduleId === 'magicbox');
+    const f = boxes ? setInterval(() => { if (!flip.current) requestFrames(); }, 2500) : 0;
+    if (boxes) setTimeout(requestFrames, 900);
+    return () => { clearTimeout(t); clearInterval(f); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, journal.pages, snapScale]);
 
+  const liveSubs = useRef<(() => void)[]>([]);
+  const watch = (pics: SpreadPicture[]) => {
+    liveSubs.current.forEach((u) => u());
+    liveSubs.current = pics.map((p) => p.subscribe(() => stage.current?.refresh()));
+  };
+
   const setupFor = async (lo: number): Promise<FlipSetup> => {
     if (lo < 0) {
-      const [cover, [l0, r0]] = await Promise.all([coverSnap(), snap(0)]);
-      return { dir: 1, left: null, right: r0, front: cover, back: l0, popupsLeftOfLeaf: [], popupsRightOfLeaf: popupsAt(0) };
+      const p0 = pic(0, true);
+      const cover = await coverSnap();
+      watch([p0]);
+      return {
+        dir: 1, left: null, right: p0.right, front: cover, back: p0.left, popupsLeftOfLeaf: [], popupsRightOfLeaf: popupsAt(0),
+        lifted: { front: [], back: p0.lifted.filter((x) => x.side === 0), under: p0.lifted.filter((x) => x.side === 1) },
+      };
     }
-    const [[la, ra], [lb, rb]] = await Promise.all([snap(lo), snap(lo + 1)]);
-    return { dir: 1, left: la, right: rb, front: ra, back: lb, popupsLeftOfLeaf: popupsAt(lo), popupsRightOfLeaf: popupsAt(lo + 1) };
+    // no waiting: the turn starts with what is ready and fills in as pictures arrive
+    const a = pic(lo, true), b = pic(lo + 1, true);
+    watch([a, b]);
+    return {
+      dir: 1, left: a.left, right: b.right, front: a.right, back: b.left, popupsLeftOfLeaf: popupsAt(lo), popupsRightOfLeaf: popupsAt(lo + 1),
+      lifted: {
+        front: a.lifted.filter((x) => x.side === 1),
+        back: b.lifted.filter((x) => x.side === 0),
+        under: [...a.lifted.filter((x) => x.side === 0), ...b.lifted.filter((x) => x.side === 1)],
+      },
+    };
   };
 
   const startFlip = (lo: number, a: number, twist: number): FlipState => {
     const f: FlipState = { lo, a, twist, ready: false, drag: null, anim: null };
     flip.current = f;
+    setTurning(true);
     const giveUp = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('pages not ready')), 9000));
     void Promise.race([setupFor(lo), giveUp]).then((setup) => {
       if (flip.current !== f || !stage.current) return;
@@ -270,6 +308,7 @@ export function BookReader() {
       if (flip.current !== f) return;
       // couldn't picture the pages: turn without the animation rather than getting stuck
       flip.current = null;
+      setTurning(false);
       if (f.anim) setPos(f.anim.to > Math.PI / 2 ? f.lo + 1 : f.lo);
     });
     return f;
@@ -283,6 +322,9 @@ export function BookReader() {
       if (flip.current !== f) return;
       flip.current = null;
       setFlipping(false);
+      setTurning(false);
+      liveSubs.current.forEach((u) => u());
+      liveSubs.current = [];
       requestAnimationFrame(() => {
         if (!flip.current) stage.current?.showResting(popupsAt(newPos));
       });
@@ -306,6 +348,7 @@ export function BookReader() {
       if (!st) return;
       if (quality === 'battery' && (skip = !skip)) return;
       const dt = Math.min(0.05, (now - prev) / 1000);
+      if (flip.current?.ready && now - prev > 0) fps.current = fps.current ? fps.current * 0.9 + (1000 / (now - prev)) * 0.1 : 1000 / (now - prev);
       prev = now;
       const f = flip.current;
       if (f?.anim && f.ready) {
@@ -380,6 +423,7 @@ export function BookReader() {
 
   const onDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('[data-interactive], button, input, textarea')) return;
+    requestFrames();
     const st = stage.current;
     if (st && !flip.current && canvasEl.current && st.pick(e.clientX, e.clientY, canvasEl.current.getBoundingClientRect())) {
       play('pop', { pitch: 1.1 + Math.random() * 0.3, volume: 0.6 });
@@ -468,8 +512,8 @@ export function BookReader() {
               {(spread.windows ?? []).length > 0 && !under.right && journal.pages[pos + 1] && (
                 <div style={{ position: 'absolute', left: W, top: 0, width: W, height: H, background: (journal.pages[pos + 1].paperRight ?? journal.pages[pos + 1].paper).color }} />
               )}
-              {under.left && <SnapHalf c={under.left} style={{ left: 0, width: W, height: H }} />}
-              {under.right && <SnapHalf c={under.right} style={{ left: W, width: W, height: H }} />}
+              {under.left && <SnapHalf pic={under.left} side={0} style={{ left: 0, width: W, height: H }} />}
+              {under.right && <SnapHalf pic={under.right} side={1} style={{ left: W, width: W, height: H }} />}
               <div style={{ transform: `scale(${k})`, transformOrigin: '0 0', width: journal.pageW * 2, height: journal.pageH, position: 'relative' }}>
                 <PageView page={spread} w={journal.pageW * 2} h={journal.pageH} env={env} clip holes={holes} />
               </div>
@@ -500,6 +544,7 @@ export function BookReader() {
       <button className="reader-nav next" disabled={pos >= last} onClick={() => go(1)} aria-label="Sonraki sayfa">
         <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" size={28} /></span>
       </button>
+      {devStats && <DevStats fps={fps} />}
       <div className="reader-pos">{pos < 0 ? 'Kapak' : `${pos * 2 + 1}–${pos * 2 + 2} / ${n * 2}`}</div>
       <button className={`night-btn ${night ? 'on' : ''}`} onClick={() => { setNight(!night); play('click'); }} aria-label="Işıkları kapat">
         {night ? '☀︎' : '☾'}

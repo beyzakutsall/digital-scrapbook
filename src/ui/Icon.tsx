@@ -1,6 +1,7 @@
 // Small hand-picked stroke icon set (24×24) so the app needs no icon font.
 const P: Record<string, string> = {
   back: 'M15 5l-7 7 7 7',
+  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12L4 7.5M12 12v9',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   text: 'M5 6V4h14v2M12 4v16M9 20h6',
