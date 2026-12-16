@@ -479,7 +479,8 @@ export const useStore = create<State & Actions>((set, get) => {
     },
 
     select(ids) {
-      set({ selection: ids });
+      // handles of a cut outline belong to the layer being edited
+      set((s) => ({ selection: ids, cutEdit: s.cutEdit && ids.includes(s.cutEdit.layerId) ? s.cutEdit : null }));
     },
     setTool(tool) {
       set({ tool });
