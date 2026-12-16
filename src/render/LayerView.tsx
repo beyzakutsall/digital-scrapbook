@@ -134,7 +134,10 @@ export const LayerView = memo(function LayerView({ l, env, top, split }: {
   if (l.hidden) return null;
   const mask = l.mask && l.mask !== 'none' ? maskPath(l.mask, l.maskSeed ?? 1, l.w, l.h) : null;
 
+  // with parts cut away, only the paper that is left should catch touches
+  const holey = !!(l.cut || l.holes?.length || l.material?.curl);
   const outer: CSSProperties = {
+    ...(holey ? { pointerEvents: 'none' } : {}),
     position: 'absolute', left: 0, top: 0, width: l.w, height: l.h,
     transform: layerTransform(l), transformOrigin: 'center center',
     opacity: l.opacity, mixBlendMode: l.blend === 'normal' ? naturalBlend(l) : l.blend,
@@ -165,7 +168,7 @@ export const LayerView = memo(function LayerView({ l, env, top, split }: {
         )}
         <div style={{ width: '100%', height: '100%', clipPath: mask ? `url(#m-${clipId})` : undefined }}>
           <PaperClips l={l} uid={clipId}>
-            <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+            <div style={{ position: 'relative', width: '100%', height: '100%', pointerEvents: holey ? 'auto' : undefined }}>
               <Content l={l} env={env} split={split} />
               <TearCores l={l} />
             </div>

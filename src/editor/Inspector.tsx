@@ -162,7 +162,13 @@ function ShapeProps({ l, live }: { l: ShapeLayer; live: (p: Partial<ShapeLayer>)
   );
 }
 
+type InspectorTab = 'style' | 'paper' | 'play';
+/** The tab stays where you left it when you pick something else. */
+let lastTab: InspectorTab = 'style';
+
 export function Inspector() {
+  const [tab, setTabState] = useState<InspectorTab>(lastTab);
+  const setTab = (t: InspectorTab) => { lastTab = t; setTabState(t); };
   const selection = useStore((s) => s.selection);
   const journal = useStore((s) => s.journal);
   const l = journal ? useStore.getState().findLayer(selection[0] ?? '') : null;
@@ -176,85 +182,95 @@ export function Inspector() {
 
   return (
     <Sheet title={l.name} onClose={close}>
-      {l.kind === 'text' && <TextProps l={l} live={live as (p: Partial<TextLayer>) => void} />}
-      {l.kind === 'shape' && <ShapeProps l={l} live={live as (p: Partial<ShapeLayer>) => void} />}
-      {l.kind === 'image' && !fastener && (
-        <Section title="Fotoğraf görünümü">
-          <div className="look-grid">
-            {(['none', 'vintage', 'faded', 'bw', 'warm', 'cool', 'film', 'dreamy'] as PhotoFilter[]).map((f) => (
-              <button key={f} className={`look-chip ${(l.filter ?? 'none') === f ? 'on' : ''}`} onClick={() => up({ filter: f } as Partial<ImageLayer>)}>
-                {PHOTO_FILTER_TR[f]}
-              </button>
-            ))}
-          </div>
-          <div className="look-grid">
-            {(['none', 'polaroid', 'instax', 'film', 'border'] as PhotoFrame[]).map((f) => (
-              <button key={f} className={`look-chip ${(l.frame ?? 'none') === f ? 'on' : ''}`} onClick={() => {
-                const cur = l.frame ?? 'none';
-                // a polaroid is taller than the photo: grow the box once when framing
-                const grow = cur === 'none' && (f === 'polaroid' || f === 'instax') ? 1.16 : cur !== 'none' && f === 'none' && (cur === 'polaroid' || cur === 'instax') ? 1 / 1.16 : 1;
-                up({ frame: f, h: l.h * grow } as Partial<ImageLayer>);
-              }}>
-                {PHOTO_FRAME_TR[f]}
-              </button>
-            ))}
-          </div>
-        </Section>
-      )}
-      {l.kind === 'image' && !fastener && (
-        <Section title="Sticker">
-          <button className="btn primary" onClick={() => void cutOutLayer(l)}>✂︎ Arka planı sil</button>
-          <div className="row gap">
-            <button className="btn" onClick={() => void cutOutLayer(l, DEFAULT_STICKER)}>Kes + sticker kenarı</button>
-            <button className="btn subtle" onClick={() => void stickerizeLayer(l, DEFAULT_STICKER)}>Yalnızca kenar</button>
-          </div>
-          <p className="hint">Tablette internetsiz çalışır. Oturumun ilk kesimi modeli yüklerken birkaç saniye sürer.</p>
-          <Slider
-            label="Hızlı kenar (canlı)" value={l.outline?.width ?? 0} min={0} max={24}
-            onChange={(v) => live({ outline: { width: v, color: l.outline?.color ?? '#ffffff' } } as Partial<Layer>)}
-          />
-          {(l.outline?.width ?? 0) > 0 && (
-            <ColorField
-              label="Kenar rengi" value={l.outline?.color ?? '#ffffff'}
-              onChange={(c) => up({ outline: { width: l.outline?.width ?? 6, color: c } } as Partial<Layer>)}
-            />
-          )}
-        </Section>
-      )}
-      {l.kind === 'module' && l.moduleId === 'magicbox' && <MagicBoxProps l={l} />}
-      {fastener ? <FastenerSection l={l} /> : (
+      <Segmented<InspectorTab> value={tab} onChange={setTab}
+        options={[{ value: 'style', label: 'Stil' }, { value: 'paper', label: fastener ? 'Tutturucu' : 'Kağıt' }, { value: 'play', label: 'Etkileşim' }]} />
+      {tab === 'style' && (
         <>
-          <MaterialSection l={l} />
-          <CutSection l={l} />
-          {l.kind !== 'ink' && <WindowsSection l={l} />}
+          {l.kind === 'text' && <TextProps l={l} live={live as (p: Partial<TextLayer>) => void} />}
+          {l.kind === 'shape' && <ShapeProps l={l} live={live as (p: Partial<ShapeLayer>) => void} />}
+          {l.kind === 'image' && !fastener && (
+            <Section title="Fotoğraf görünümü">
+              <div className="look-grid">
+                {(['none', 'vintage', 'faded', 'bw', 'warm', 'cool', 'film', 'dreamy'] as PhotoFilter[]).map((f) => (
+                  <button key={f} className={`look-chip ${(l.filter ?? 'none') === f ? 'on' : ''}`} onClick={() => up({ filter: f } as Partial<ImageLayer>)}>
+                    {PHOTO_FILTER_TR[f]}
+                  </button>
+                ))}
+              </div>
+              <div className="look-grid">
+                {(['none', 'polaroid', 'instax', 'film', 'border'] as PhotoFrame[]).map((f) => (
+                  <button key={f} className={`look-chip ${(l.frame ?? 'none') === f ? 'on' : ''}`} onClick={() => {
+                    const cur = l.frame ?? 'none';
+                    // a polaroid is taller than the photo: grow the box once when framing
+                    const grow = cur === 'none' && (f === 'polaroid' || f === 'instax') ? 1.16 : cur !== 'none' && f === 'none' && (cur === 'polaroid' || cur === 'instax') ? 1 / 1.16 : 1;
+                    up({ frame: f, h: l.h * grow } as Partial<ImageLayer>);
+                  }}>
+                    {PHOTO_FRAME_TR[f]}
+                  </button>
+                ))}
+              </div>
+            </Section>
+          )}
+          {l.kind === 'image' && !fastener && (
+            <Section title="Sticker">
+              <button className="btn primary" onClick={() => void cutOutLayer(l)}>✂︎ Arka planı sil</button>
+              <div className="row gap">
+                <button className="btn" onClick={() => void cutOutLayer(l, DEFAULT_STICKER)}>Kes + sticker kenarı</button>
+                <button className="btn subtle" onClick={() => void stickerizeLayer(l, DEFAULT_STICKER)}>Yalnızca kenar</button>
+              </div>
+              <p className="hint">Tablette internetsiz çalışır. Oturumun ilk kesimi modeli yüklerken birkaç saniye sürer.</p>
+              <Slider
+                label="Hızlı kenar (canlı)" value={l.outline?.width ?? 0} min={0} max={24}
+                onChange={(v) => live({ outline: { width: v, color: l.outline?.color ?? '#ffffff' } } as Partial<Layer>)}
+              />
+              {(l.outline?.width ?? 0) > 0 && (
+                <ColorField
+                  label="Kenar rengi" value={l.outline?.color ?? '#ffffff'}
+                  onChange={(c) => up({ outline: { width: l.outline?.width ?? 6, color: c } } as Partial<Layer>)}
+                />
+              )}
+            </Section>
+          )}
+          {l.kind === 'module' && l.moduleId === 'magicbox' && <MagicBoxProps l={l} />}
+          <Section title="Görünüm">
+            <Slider label="Saydamlık" value={l.opacity} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => live({ opacity: v })} />
+            <Select label="Karışım" value={l.blend} options={BLENDS.map((b) => ({ value: b, label: BLEND_TR[b] }))} onChange={(v) => up({ blend: v })} />
+            <Select
+              label="Kesim şekli" value={l.mask ?? 'none'} options={MASKS.map((m) => ({ value: m, label: MASK_TR[m] }))}
+              onChange={(v) => up({ mask: v, maskSeed: l.maskSeed ?? newSeed() })}
+            />
+            {l.mask === 'torn' && <button className="btn subtle" onClick={() => up({ maskSeed: newSeed() })}>Başka türlü yırt</button>}
+          </Section>
+          <Section title="Konum">
+            <Slider label="Döndür" value={Math.round(l.t.rotation)} min={-180} max={180} onChange={(v) => live({ t: { ...l.t, rotation: v } })} format={(v) => `${v}°`} />
+            <Slider label="Boyut" value={l.t.scale} min={0.05} max={5} step={0.01} onChange={(v) => live({ t: { ...l.t, scale: v } })} format={(v) => `${Math.round(v * 100)}%`} />
+            <div className="row gap">
+              <button className="btn subtle" onClick={() => up({ t: { ...l.t, flipX: !l.t.flipX } })}>Aynala</button>
+              <button className="btn subtle" onClick={() => {
+                const j = useStore.getState().journal!;
+                const [cx, cy] = dropPoint(j);
+                up({ t: { ...l.t, x: cx, y: cy } });
+              }}>Sayfada ortala</button>
+            </div>
+            <label className="field">
+              <span className="field-label">Ad</span>
+              <input value={l.name} onFocus={() => useStore.getState().checkpoint()} onChange={(e) => live({ name: e.target.value })} />
+            </label>
+          </Section>
         </>
       )}
-      <InteractionsSection layer={l} />
-      <Section title="Görünüm">
-        <Slider label="Saydamlık" value={l.opacity} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => live({ opacity: v })} />
-        <Select label="Karışım" value={l.blend} options={BLENDS.map((b) => ({ value: b, label: BLEND_TR[b] }))} onChange={(v) => up({ blend: v })} />
-        <Select
-          label="Kesim şekli" value={l.mask ?? 'none'} options={MASKS.map((m) => ({ value: m, label: MASK_TR[m] }))}
-          onChange={(v) => up({ mask: v, maskSeed: l.maskSeed ?? newSeed() })}
-        />
-        {l.mask === 'torn' && <button className="btn subtle" onClick={() => up({ maskSeed: newSeed() })}>Başka türlü yırt</button>}
-      </Section>
-      <Section title="Konum">
-        <Slider label="Döndür" value={Math.round(l.t.rotation)} min={-180} max={180} onChange={(v) => live({ t: { ...l.t, rotation: v } })} format={(v) => `${v}°`} />
-        <Slider label="Boyut" value={l.t.scale} min={0.05} max={5} step={0.01} onChange={(v) => live({ t: { ...l.t, scale: v } })} format={(v) => `${Math.round(v * 100)}%`} />
-        <div className="row gap">
-          <button className="btn subtle" onClick={() => up({ t: { ...l.t, flipX: !l.t.flipX } })}>Aynala</button>
-          <button className="btn subtle" onClick={() => {
-            const j = useStore.getState().journal!;
-            const [cx, cy] = dropPoint(j);
-            up({ t: { ...l.t, x: cx, y: cy } });
-          }}>Sayfada ortala</button>
-        </div>
-        <label className="field">
-          <span className="field-label">Ad</span>
-          <input value={l.name} onFocus={() => useStore.getState().checkpoint()} onChange={(e) => live({ name: e.target.value })} />
-        </label>
-      </Section>
+      {tab === 'paper' && (
+        <>
+          {fastener ? <FastenerSection l={l} /> : (
+            <>
+              <MaterialSection l={l} />
+              <CutSection l={l} />
+              {l.kind !== 'ink' && <WindowsSection l={l} />}
+            </>
+          )}
+        </>
+      )}
+      {tab === 'play' && <InteractionsSection layer={l} />}
     </Sheet>
   );
 }
