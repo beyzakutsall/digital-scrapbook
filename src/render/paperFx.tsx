@@ -57,7 +57,7 @@ export function paperFilters(l: Layer): string[] {
     const pop = l.mount === 'popDot';
     const [cx, cy] = local(l, SUN.x * Math.min(L, 3) * 0.5, SUN.y * Math.min(L, 3) * 0.5);
     out.push(`drop-shadow(${cx} ${cy} ${r2(0.6 + Math.min(L, 6) * 0.12)}px rgba(30,20,10,.34))`);
-    const [sx, sy] = local(l, SUN.x * L, SUN.y * L, pop ? -L * 0.7 : 0);
+    const [sx, sy] = local(l, SUN.x * L, SUN.y * L, pop ? -L * 1.8 : 0);
     out.push(`drop-shadow(${sx} ${sy} ${r2(1 + L * 0.95)}px rgba(40,25,10,${r2(Math.max(0.14, 0.32 - L * 0.003))}))`);
   }
   return out;
@@ -66,7 +66,7 @@ export function paperFilters(l: Layer): string[] {
 /** Pop-dots float: the piece slides a little against the page when the tablet tilts. */
 export function parallaxStyle(l: Layer): CSSProperties | undefined {
   if (l.mount !== 'popDot') return undefined;
-  const [x, y] = local(l, 0, 0, liftOf(l) * 0.32);
+  const [x, y] = local(l, 0, 0, liftOf(l) * 1.4);
   return { transform: `translate(${x}, ${y})` };
 }
 

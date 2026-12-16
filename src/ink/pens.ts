@@ -19,22 +19,22 @@ export interface PenDef {
 }
 
 export const PENS: PenDef[] = [
-  { id: 'ballpoint', label: 'Ballpoint', size: 4, min: 1.5, max: 12, opacity: 1, thinning: 0.55, smoothing: 0.5, streamline: 0.45 },
-  { id: 'fineliner', label: 'Fineliner', size: 5, min: 1.5, max: 16, opacity: 1, thinning: 0, smoothing: 0.5, streamline: 0.5 },
-  { id: 'gel', label: 'Gel pen', size: 7, min: 3, max: 20, opacity: 1, thinning: 0.3, smoothing: 0.55, streamline: 0.5 },
-  { id: 'brush', label: 'Brush pen', size: 16, min: 4, max: 60, opacity: 1, thinning: 0.8, smoothing: 0.6, streamline: 0.55, taperStart: 3, taperEnd: 5 },
-  { id: 'marker', label: 'Marker', size: 18, min: 6, max: 50, opacity: 0.9, thinning: 0.05, smoothing: 0.6, streamline: 0.6 },
-  { id: 'highlighter', label: 'Highlighter', size: 30, min: 10, max: 70, opacity: 0.42, thinning: 0, smoothing: 0.6, streamline: 0.7, flatCap: true },
-  { id: 'pencil', label: 'Pencil', size: 4, min: 1.5, max: 14, opacity: 0.9, thinning: 0.35, smoothing: 0.5, streamline: 0.4 },
-  { id: 'crayon', label: 'Crayon', size: 13, min: 5, max: 40, opacity: 0.95, thinning: 0.25, smoothing: 0.5, streamline: 0.5 },
-  { id: 'chalk', label: 'Chalk', size: 16, min: 6, max: 50, opacity: 0.92, thinning: 0.1, smoothing: 0.5, streamline: 0.5 },
-  { id: 'watercolor', label: 'Watercolour', size: 26, min: 8, max: 90, opacity: 0.32, thinning: 0.45, smoothing: 0.65, streamline: 0.6 },
-  { id: 'glitter', label: 'Glitter gel', size: 10, min: 4, max: 32, opacity: 1, thinning: 0.25, smoothing: 0.55, streamline: 0.5 },
+  { id: 'ballpoint', label: 'Tükenmez', size: 4, min: 1.5, max: 12, opacity: 1, thinning: 0.55, smoothing: 0.5, streamline: 0.45 },
+  { id: 'fineliner', label: 'İnce uç', size: 5, min: 1.5, max: 16, opacity: 1, thinning: 0, smoothing: 0.5, streamline: 0.5 },
+  { id: 'gel', label: 'Jel kalem', size: 7, min: 3, max: 20, opacity: 1, thinning: 0.3, smoothing: 0.55, streamline: 0.5 },
+  { id: 'brush', label: 'Fırça kalem', size: 16, min: 4, max: 60, opacity: 1, thinning: 0.8, smoothing: 0.6, streamline: 0.55, taperStart: 3, taperEnd: 5 },
+  { id: 'marker', label: 'Keçeli', size: 18, min: 6, max: 50, opacity: 0.9, thinning: 0.05, smoothing: 0.6, streamline: 0.6 },
+  { id: 'highlighter', label: 'Fosforlu', size: 30, min: 10, max: 70, opacity: 0.42, thinning: 0, smoothing: 0.6, streamline: 0.7, flatCap: true },
+  { id: 'pencil', label: 'Kurşun kalem', size: 4, min: 1.5, max: 14, opacity: 0.9, thinning: 0.35, smoothing: 0.5, streamline: 0.4 },
+  { id: 'crayon', label: 'Pastel boya', size: 13, min: 5, max: 40, opacity: 0.95, thinning: 0.25, smoothing: 0.5, streamline: 0.5 },
+  { id: 'chalk', label: 'Tebeşir', size: 16, min: 6, max: 50, opacity: 0.92, thinning: 0.1, smoothing: 0.5, streamline: 0.5 },
+  { id: 'watercolor', label: 'Suluboya', size: 26, min: 8, max: 90, opacity: 0.32, thinning: 0.45, smoothing: 0.65, streamline: 0.6 },
+  { id: 'glitter', label: 'Simli jel', size: 10, min: 4, max: 32, opacity: 1, thinning: 0.25, smoothing: 0.55, streamline: 0.5 },
   { id: 'neon', label: 'Neon', size: 7, min: 3, max: 24, opacity: 1, thinning: 0.1, smoothing: 0.6, streamline: 0.55 },
-  { id: 'metallic', label: 'Metallic', size: 10, min: 4, max: 32, opacity: 1, thinning: 0.2, smoothing: 0.55, streamline: 0.5 },
-  { id: 'calligraphy', label: 'Calligraphy', size: 16, min: 6, max: 48, opacity: 1, thinning: 0, smoothing: 0.55, streamline: 0.5 },
-  { id: 'stitch', label: 'Stitches', size: 5, min: 2, max: 14, opacity: 1, thinning: 0, smoothing: 0.6, streamline: 0.65 },
-  { id: 'spray', label: 'Spray', size: 34, min: 10, max: 120, opacity: 0.85, thinning: 0, smoothing: 0.5, streamline: 0.4 },
+  { id: 'metallic', label: 'Metalik', size: 10, min: 4, max: 32, opacity: 1, thinning: 0.2, smoothing: 0.55, streamline: 0.5 },
+  { id: 'calligraphy', label: 'Kaligrafi', size: 16, min: 6, max: 48, opacity: 1, thinning: 0, smoothing: 0.55, streamline: 0.5 },
+  { id: 'stitch', label: 'Dikiş', size: 5, min: 2, max: 14, opacity: 1, thinning: 0, smoothing: 0.6, streamline: 0.65 },
+  { id: 'spray', label: 'Sprey', size: 34, min: 10, max: 120, opacity: 0.85, thinning: 0, smoothing: 0.5, streamline: 0.4 },
 ];
 
 export const penDef = (id: PenType): PenDef => PENS.find((p) => p.id === id) ?? PENS[0];

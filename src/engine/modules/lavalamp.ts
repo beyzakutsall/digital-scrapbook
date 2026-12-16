@@ -5,8 +5,8 @@ import { registerModule } from '../modules';
 
 registerModule({
   id: 'lavalamp',
-  name: 'Lava lamp',
-  description: 'Glowing liquid blobs that rise, merge and slosh with tilt. Tap to heat it up.',
+  name: 'Lav lambası',
+  description: 'Yükselen, birleşen ve eğimle çalkalanan parlak damlalar. Isıtmak için dokun.',
   icon: '🫧',
   defaultSize: [360, 640],
   defaultConfig: { blob: '#2f4bd6', liquid: '#eef0ff', base: '#c9b6ec' },

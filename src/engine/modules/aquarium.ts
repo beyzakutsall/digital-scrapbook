@@ -10,8 +10,8 @@ interface Bubble { x: number; y: number; r: number; v: number; wob: number }
 
 registerModule({
   id: 'aquarium',
-  name: 'Aquarium',
-  description: 'A tiny living fish tank. Fish swim on their own and dart away when you tap the glass.',
+  name: 'Akvaryum',
+  description: 'Minik, canlı bir balık tankı. Balıklar kendi kendine yüzer, cama dokununca kaçışır.',
   icon: '🐠',
   defaultSize: [720, 520],
   defaultConfig: { fish: 9, water: '#2a8fb8', sand: '#e8d3a0' },

@@ -338,7 +338,7 @@ export function EditorCanvas() {
       if (s.eyedropTarget) s.eyedropTarget(c);
       else s.setActiveColor(c);
       useStore.setState({ tool: 'select', eyedropTarget: null });
-      s.notify(`Picked ${c}`);
+      s.notify(`Seçilen renk ${c}`);
       gesture.current = { kind: 'none' };
       return;
     }
@@ -752,7 +752,7 @@ export function EditorCanvas() {
           const wid = pp.type === 'vase' ? (prm.radius ?? 250) * 2 : 420;
           return (
             <div key={pp.id} className="popup-marker" style={{ left: journal.pageW - wid / 2, top: pp.y - hgt, width: wid, height: hgt }}>
-              <span>{pp.type === 'vase' ? 'pop-up bouquet ✿' : 'pop-up'}</span>
+              <span>{pp.type === 'vase' ? 'pop-up buket ✿' : 'pop-up'}</span>
             </div>
           );
         })}
@@ -838,7 +838,7 @@ function InlineTextEditor({ stage }: { stage: string }) {
         ref={ref}
         className="inline-text"
         value={l.text}
-        placeholder="Type here…"
+        placeholder="Buraya yaz…"
         onPointerDown={(e) => e.stopPropagation()}
         onChange={(e) => useStore.getState().updateLayer(l.id, { text: e.target.value }, false)}
         onBlur={done}

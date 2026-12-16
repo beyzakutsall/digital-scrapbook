@@ -134,13 +134,13 @@ export async function paperTileUrl(texture: PaperTexture, color: string, seed: n
 }
 
 export const PAPER_PRESETS: { texture: PaperTexture; color: string; label: string }[] = [
-  { texture: 'plain', color: '#fbf8f1', label: 'Ivory' },
+  { texture: 'plain', color: '#fbf8f1', label: 'Fildişi' },
   { texture: 'kraft', color: '#c49a6c', label: 'Kraft' },
-  { texture: 'watercolor', color: '#f6f1e7', label: 'Watercolour' },
-  { texture: 'dotgrid', color: '#fbfaf6', label: 'Dot grid' },
-  { texture: 'grid', color: '#fcfcf8', label: 'Grid' },
-  { texture: 'lined', color: '#fdfcf7', label: 'Lined' },
-  { texture: 'vintage', color: '#e8d9b5', label: 'Vintage' },
-  { texture: 'linen', color: '#ece6da', label: 'Linen' },
-  { texture: 'cardstock', color: '#2f3b35', label: 'Cardstock' },
+  { texture: 'watercolor', color: '#f6f1e7', label: 'Suluboya' },
+  { texture: 'dotgrid', color: '#fbfaf6', label: 'Noktalı' },
+  { texture: 'grid', color: '#fcfcf8', label: 'Kareli' },
+  { texture: 'lined', color: '#fdfcf7', label: 'Çizgili' },
+  { texture: 'vintage', color: '#e8d9b5', label: 'Eskitme' },
+  { texture: 'linen', color: '#ece6da', label: 'Keten' },
+  { texture: 'cardstock', color: '#2f3b35', label: 'Karton' },
 ];

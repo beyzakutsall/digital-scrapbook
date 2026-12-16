@@ -46,6 +46,6 @@ export async function packCode(e: PackEntry): Promise<string> {
   } catch {
     const cached = await backend.readText(key);
     if (cached) return cached;
-    throw new Error('This pack item needs the internet the first time');
+    throw new Error('Bu paket öğesi ilk seferde internet ister');
   }
 }

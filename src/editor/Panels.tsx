@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useStore } from '../state/store';
-import type { CoverSpec, Palette, PaperSpec, ShapeType } from '../model/types';
+import type { Binding, CoverSpec, Palette, PaperSpec, ShapeType } from '../model/types';
+
+const COVER_TR = { linen: 'Keten', leather: 'Deri', kraft: 'Kraft', velvet: 'Kadife', paper: 'Kağıt' } as const;
 import { BUILTIN_PALETTES, FONTS, shapeLayer, textLayer, uid, canvasW, dropPoint, isSpread } from '../model/factory';
 import { PAPER_PRESETS } from '../lib/paper';
 import { importImage, pickFiles } from '../lib/assets';
@@ -41,21 +43,21 @@ function MagicBoxes({ x, y }: { x: number; y: number }) {
     <div className="module-grid">
       {MAGIC_EXAMPLES.map((m) => (
         <button key={m.id} className="module-chip" onClick={() => addMagic(m, x, y)}>
-          <span className="module-icon">{m.icon}</span><strong>{m.title}</strong><small>magic box</small>
+          <span className="module-icon">{m.icon}</span><strong>{m.title}</strong><small>sihirli kutu</small>
         </button>
       ))}
       {remote.map((m) => (
         <button key={m.id} className="module-chip" onClick={async () => {
           try { addMagic({ ...m, code: await packCode(m) }, x, y); } catch (e) { useStore.getState().notify((e as Error).message); }
         }}>
-          <span className="module-icon">{m.icon}</span><strong>{m.title}</strong><small>from a pack ✦ new</small>
+          <span className="module-icon">{m.icon}</span><strong>{m.title}</strong><small>paketten ✦ yeni</small>
         </button>
       ))}
       <button className="module-chip" onClick={() => {
-        addMagic({ title: 'Magic box', w: 600, h: 500, code: '<div style="display:grid;place-items:center;height:100%;font:600 26px system-ui;color:#7c2d12;text-align:center">🪄<br>open this box’s settings<br>and paste code from Claude</div>' }, x, y);
+        addMagic({ title: 'Sihirli kutu', w: 600, h: 500, code: '<div style="display:grid;place-items:center;height:100%;font:600 26px system-ui;color:#7c2d12;text-align:center">🪄<br>bu kutunun ayarlarını aç<br>ve Claude’un kodunu yapıştır</div>' }, x, y);
         useStore.setState({ panel: 'inspector' });
       }}>
-        <span className="module-icon">🪄</span><strong>Empty magic box</strong><small>paste code from Claude</small>
+        <span className="module-icon">🪄</span><strong>Boş sihirli kutu</strong><small>Claude’un kodunu yapıştır</small>
       </button>
     </div>
   );
@@ -109,10 +111,10 @@ export function PaperPanel() {
       }
     });
   return (
-    <Sheet title="Paper" onClose={() => s.setPanel('paper')}>
+    <Sheet title="Kağıt" onClose={() => s.setPanel('paper')}>
       {spread && (
         <Segmented value={side} onChange={setSide}
-          options={[{ value: 'left', label: 'Left page' }, { value: 'both', label: 'Both' }, { value: 'right', label: 'Right page' }]} />
+          options={[{ value: 'left', label: 'Sol sayfa' }, { value: 'both', label: 'İkisi' }, { value: 'right', label: 'Sağ sayfa' }]} />
       )}
       <div className="paper-grid">
         {PAPER_PRESETS.map((pr) => (
@@ -123,26 +125,26 @@ export function PaperPanel() {
           />
         ))}
       </div>
-      <ColorField label="Paper colour" value={paper.color} onChange={(c) => set({ color: c })} />
-      <Section title="Edges">
+      <ColorField label="Kağıt rengi" value={paper.color} onChange={(c) => set({ color: c })} />
+      <Section title="Kenarlar">
         <Segmented
           value={paper.edge}
-          options={[{ value: 'clean', label: 'Clean' }, { value: 'deckle', label: 'Deckled' }, { value: 'torn', label: 'Torn' }]}
+          options={[{ value: 'clean', label: 'Düz' }, { value: 'deckle', label: 'Tırtıklı' }, { value: 'torn', label: 'Yırtık' }]}
           onChange={(v) => set({ edge: v })}
         />
-        <button className="btn subtle" onClick={() => set({ seed: newSeed() })}>Re-tear / new fibres</button>
+        <button className="btn subtle" onClick={() => set({ seed: newSeed() })}>Yeniden yırt / yeni lifler</button>
       </Section>
-      <button className="btn" onClick={() => { set({ ...paper }, true); s.notify('Paper applied to every page'); }}>
-        Use this paper on every page
+      <button className="btn" onClick={() => { set({ ...paper }, true); s.notify('Kağıt bütün sayfalara uygulandı'); }}>
+        Bu kağıdı bütün sayfalarda kullan
       </button>
     </Sheet>
   );
 }
 
 const SHAPES: { shape: ShapeType; label: string }[] = [
-  { shape: 'tape', label: 'Washi tape' }, { shape: 'rect', label: 'Rectangle' }, { shape: 'circle', label: 'Circle' },
-  { shape: 'heart', label: 'Heart' }, { shape: 'star', label: 'Star' }, { shape: 'scallop', label: 'Scallop' },
-  { shape: 'blob', label: 'Blob' }, { shape: 'ticket', label: 'Ticket' },
+  { shape: 'tape', label: 'Washi bant' }, { shape: 'rect', label: 'Dikdörtgen' }, { shape: 'circle', label: 'Daire' },
+  { shape: 'heart', label: 'Kalp' }, { shape: 'star', label: 'Yıldız' }, { shape: 'scallop', label: 'Fistolu' },
+  { shape: 'blob', label: 'Damla' }, { shape: 'ticket', label: 'Bilet' },
 ];
 
 export function AddPanel() {
@@ -152,18 +154,18 @@ export function AddPanel() {
   const [cx, cy] = dropPoint(journal);
   const jitter = () => (Math.random() - 0.5) * 120;
   return (
-    <Sheet title="Add" onClose={() => s.setPanel('shapes')}>
-      <Section title="Text">
+    <Sheet title="Ekle" onClose={() => s.setPanel('shapes')}>
+      <Section title="Yazı">
         <div className="font-grid">
           {FONTS.slice(0, 6).map((f) => (
             <button key={f.family} className="font-chip" style={{ fontFamily: `'${f.family}'` }}
-              onClick={() => s.addLayer(textLayer(cx + jitter(), cy + jitter(), 'Dear diary…', f.family))}>
-              Hello
+              onClick={() => s.addLayer(textLayer(cx + jitter(), cy + jitter(), 'Sevgili günlük…', f.family))}>
+              Merhaba
             </button>
           ))}
         </div>
       </Section>
-      <Section title="Fasteners">
+      <Section title="Tutturucular">
         <div className="fastener-grid">
           {Object.entries(FASTENERS).map(([k, f]) => (
             <button key={k} className="fastener-chip" title={f.name} onClick={() => void addFastener(k, cx + jitter(), cy + jitter())}>
@@ -172,10 +174,10 @@ export function AddPanel() {
           ))}
         </div>
       </Section>
-      <Section title="Magic boxes">
+      <Section title="Sihirli kutular">
         <MagicBoxes x={cx} y={cy} />
       </Section>
-      <Section title="Living modules">
+      <Section title="Canlı modüller">
         <div className="module-grid">
           {listModules().map((m) => (
             <button key={m.id} className="module-chip" onClick={() => {
@@ -193,7 +195,7 @@ export function AddPanel() {
           ))}
         </div>
       </Section>
-      <Section title="Shapes & tape">
+      <Section title="Şekiller ve bant">
         <div className="shape-grid">
           {SHAPES.map((sh) => (
             <button key={sh.shape} className="shape-chip"
@@ -227,19 +229,19 @@ export function PalettesPanel() {
   const save = (p: Palette[]) => s.savePalettes(p);
 
   return (
-    <Sheet title="Colour palettes" onClose={() => s.setPanel('palettes')}>
+    <Sheet title="Renk paletleri" onClose={() => s.setPanel('palettes')}>
       <div className="row gap">
         <span className="swatch big" style={{ background: active }} />
-        <span className="muted">Active colour — used for new shapes</span>
-        <button className="icon-btn" title="Eyedropper" onClick={() => { s.startEyedrop(null); s.notify('Tap the page to pick a colour'); }}>
+        <span className="muted">Etkin renk: yeni şekillerde kullanılır</span>
+        <button className="icon-btn" title="Renk damlalığı" onClick={() => { s.startEyedrop(null); s.notify('Renk almak için sayfaya dokun'); }}>
           <Icon name="dropper" />
         </button>
       </div>
       <button className="btn" onClick={() => {
-        const p: Palette = { id: uid(), name: 'My palette', colors: recent.length ? recent.slice(0, 6) : [active] };
+        const p: Palette = { id: uid(), name: 'Paletim', colors: recent.length ? recent.slice(0, 6) : [active] };
         save([p, ...palettes]);
         setEditing(p.id);
-      }}>+ New palette from recent colours</button>
+      }}>+ Son renklerden yeni palet</button>
 
       {palettes.map((p) => (
         <div key={p.id} className="palette-card">
@@ -264,11 +266,11 @@ export function PalettesPanel() {
               </button>
             )}
           </div>
-          {editing === p.id && <p className="hint">Tap a swatch to remove it; + adds the active colour.</p>}
+          {editing === p.id && <p className="hint">Kaldırmak için bir renge dokun; + etkin rengi ekler.</p>}
         </div>
       ))}
 
-      <Section title="Built-in">
+      <Section title="Hazır paletler">
         {BUILTIN_PALETTES.map((p) => (
           <div key={p.id} className="palette-card">
             <strong>{p.name}</strong>
@@ -287,13 +289,13 @@ export function PagesPanel() {
   const pageIndex = useStore((s) => s.pageIndex);
   const s = useStore.getState();
   return (
-    <Sheet title={`Pages (${journal.pages.length})`} onClose={() => s.setPanel('pages')}>
+    <Sheet title={`Sayfalar (${journal.pages.length})`} onClose={() => s.setPanel('pages')}>
       <div className="row gap wrap">
-        <button className="btn" onClick={() => s.addPage()}><Icon name="plus" size={18} /> New page</button>
-        <button className="btn subtle" onClick={() => s.duplicatePage(pageIndex)}><Icon name="copy" size={18} /> Duplicate</button>
+        <button className="btn" onClick={() => s.addPage()}><Icon name="plus" size={18} /> Yeni sayfa</button>
+        <button className="btn subtle" onClick={() => s.duplicatePage(pageIndex)}><Icon name="copy" size={18} /> Çoğalt</button>
         <button className="btn subtle danger" disabled={journal.pages.length < 2}
-          onClick={() => { if (confirm('Delete this page?')) s.deletePage(pageIndex); }}>
-          <Icon name="trash" size={18} /> Delete
+          onClick={() => { if (confirm('Bu sayfa silinsin mi?')) s.deletePage(pageIndex); }}>
+          <Icon name="trash" size={18} /> Sil
         </button>
       </div>
       <div className="page-grid">
@@ -326,33 +328,43 @@ export function CoverPanel() {
       if (p.title !== undefined) j.title = p.title;
     }, snapshot);
   return (
-    <Sheet title="Cover" onClose={() => s.setPanel('cover')}>
+    <Sheet title="Kapak" onClose={() => s.setPanel('cover')}>
       <div className="cover-preview"><CoverView cover={c} w={journal.pageW} h={journal.pageH} width={200} /></div>
       <label className="field">
-        <span className="field-label">Title</span>
+        <span className="field-label">Başlık</span>
         <input value={c.title} onFocus={() => s.checkpoint()} onChange={(e) => set({ title: e.target.value }, false)} />
       </label>
       <Select
-        label="Material" value={c.material}
-        options={(['linen', 'leather', 'kraft', 'velvet', 'paper'] as const).map((m) => ({ value: m, label: m }))}
+        label="Malzeme" value={c.material}
+        options={(['linen', 'leather', 'kraft', 'velvet', 'paper'] as const).map((m) => ({ value: m, label: COVER_TR[m] }))}
         onChange={(v) => set({ material: v })}
       />
-      <ColorField label="Cover colour" value={c.color} onChange={(v) => set({ color: v })} />
-      <Select label="Title font" value={c.titleFont} options={FONTS.map((f) => ({ value: f.family, label: f.label }))} onChange={(v) => set({ titleFont: v })} />
-      <ColorField label="Title colour" value={c.titleColor} onChange={(v) => set({ titleColor: v })} />
+      <ColorField label="Kapak rengi" value={c.color} onChange={(v) => set({ color: v })} />
+      <Select label="Başlık yazı tipi" value={c.titleFont} options={FONTS.map((f) => ({ value: f.family, label: f.label }))} onChange={(v) => set({ titleFont: v })} />
+      <ColorField label="Başlık rengi" value={c.titleColor} onChange={(v) => set({ titleColor: v })} />
       <div className="row gap">
         <button className="btn subtle" onClick={async () => {
           const [f] = await pickFiles('image/*', false);
           if (!f) return;
           const meta = await importImage(f, f.name, 'local', 'Photos');
           set({ imageAssetId: meta.id });
-        }}>Cover photo…</button>
-        {c.imageAssetId && <button className="btn subtle" onClick={() => set({ imageAssetId: undefined })}>Remove photo</button>}
+        }}>Kapak fotoğrafı…</button>
+        {c.imageAssetId && <button className="btn subtle" onClick={() => set({ imageAssetId: undefined })}>Fotoğrafı kaldır</button>}
       </div>
       <label className="field check">
         <input type="checkbox" checked={!!c.strap} onChange={(e) => set({ strap: e.target.checked })} />
-        <span>Elastic strap</span>
+        <span>Lastik bant</span>
       </label>
+      {isSpread(journal) && (
+        <Section title="Cilt">
+          <Segmented<Binding> value={journal.binding === 'rings' ? 'rings' : 'stitched'}
+            options={[{ value: 'stitched', label: 'Dikişli' }, { value: 'rings', label: 'Halkalı' }]}
+            onChange={(v) => { s.mutate((j) => { j.binding = v; }); play(v === 'rings' ? 'ring' : 'page'); }} />
+          <p className="hint">{journal.binding === 'rings'
+            ? 'Sayfaların iç kenarında delikler ve metal halkalar; kurdele ayraç gizlenir.'
+            : 'Ortadan dikişli cilt ve kurdele ayraç.'}</p>
+        </Section>
+      )}
     </Sheet>
   );
 }

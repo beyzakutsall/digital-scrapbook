@@ -41,6 +41,39 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /** A satin ribbon bookmark with a little charm, hanging from the spine. Tap the charm. */
+/** Ring binding: punched holes along both inner edges and metal rings arching over the gutter. */
+function RingBinding({ H, W }: { H: number; W: number }) {
+  const n = Math.max(4, Math.round(H / 105));
+  const gap = H / n;
+  const dx = Math.max(14, W * 0.045), r = Math.max(4, W * 0.011), lift = dx * 0.55;
+  const cx = W;
+  return (
+    <svg className="bk-rings" width={2 * W} height={H} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }} aria-hidden>
+      <defs>
+        <linearGradient id="ring-metal" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#8d949b" />
+          <stop offset="0.35" stopColor="#f4f6f8" />
+          <stop offset="0.55" stopColor="#b9c0c6" />
+          <stop offset="1" stopColor="#6c737a" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: n }, (_, i) => {
+        const y = gap * (i + 0.5);
+        const arc = `M${cx - dx},${y} C${cx - dx},${y - lift * 1.3} ${cx + dx},${y - lift * 1.3} ${cx + dx},${y}`;
+        return (
+          <g key={i}>
+            <ellipse cx={cx - dx} cy={y} rx={r} ry={r * 0.9} fill="#2b2420" opacity={0.78} />
+            <ellipse cx={cx + dx} cy={y} rx={r} ry={r * 0.9} fill="#2b2420" opacity={0.78} />
+            <path d={arc} fill="none" stroke="rgba(30,20,10,.28)" strokeWidth={r * 0.9} strokeLinecap="round" transform={`translate(${r * 0.4} ${r * 0.9})`} />
+            <path d={arc} fill="none" stroke="url(#ring-metal)" strokeWidth={r * 0.8} strokeLinecap="round" />
+            <path d={arc} fill="none" stroke="#fff" strokeOpacity={0.55} strokeWidth={r * 0.18} strokeLinecap="round" transform={`translate(0 ${-r * 0.2})`} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 function Ribbon({ H, color, tilt }: { H: number; color: string; tilt: () => { x: number; y: number } }) {
   const path = useRef<SVGPathElement>(null);
   const charm = useRef<SVGGElement>(null);
@@ -440,8 +473,12 @@ export function BookReader() {
               <div style={{ transform: `scale(${k})`, transformOrigin: '0 0', width: journal.pageW * 2, height: journal.pageH, position: 'relative' }}>
                 <PageView page={spread} w={journal.pageW * 2} h={journal.pageH} env={env} clip holes={holes} />
               </div>
-              {(journal.binding ?? 'stitched') === 'stitched' && <div className="bk-stitch" style={{ height: H }} />}
-              <Ribbon H={H} color={ribbonColor} tilt={tiltFn} />
+              {journal.binding === 'rings' ? <RingBinding H={H} W={W} /> : (
+                <>
+                  <div className="bk-stitch" style={{ height: H }} />
+                  <Ribbon H={H} color={ribbonColor} tilt={tiltFn} />
+                </>
+              )}
             </div>
           )}
           {pos < 0 && (
@@ -459,12 +496,12 @@ export function BookReader() {
           </div>
         </div>
       )}
-      <button className="reader-nav prev" disabled={pos <= -1} onClick={() => go(-1)} aria-label="Previous page"><Icon name="back" size={28} /></button>
-      <button className="reader-nav next" disabled={pos >= last} onClick={() => go(1)} aria-label="Next page">
+      <button className="reader-nav prev" disabled={pos <= -1} onClick={() => go(-1)} aria-label="Önceki sayfa"><Icon name="back" size={28} /></button>
+      <button className="reader-nav next" disabled={pos >= last} onClick={() => go(1)} aria-label="Sonraki sayfa">
         <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" size={28} /></span>
       </button>
-      <div className="reader-pos">{pos < 0 ? 'Cover' : `${pos * 2 + 1}–${pos * 2 + 2} / ${n * 2}`}</div>
-      <button className={`night-btn ${night ? 'on' : ''}`} onClick={() => { setNight(!night); play('click'); }} aria-label="Lights off">
+      <div className="reader-pos">{pos < 0 ? 'Kapak' : `${pos * 2 + 1}–${pos * 2 + 2} / ${n * 2}`}</div>
+      <button className={`night-btn ${night ? 'on' : ''}`} onClick={() => { setNight(!night); play('click'); }} aria-label="Işıkları kapat">
         {night ? '☀︎' : '☾'}
       </button>
     </div>

@@ -22,22 +22,22 @@ function NewJournalDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3>New journal</h3>
+        <h3>Yeni günlük</h3>
         <label className="field">
-          <span className="field-label">Name</span>
-          <input autoFocus placeholder="Winter 2026" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
+          <span className="field-label">Ad</span>
+          <input autoFocus placeholder="Kış 2026" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
         </label>
         <div className="layout-pick">
           <button className={`layout-chip ${layout === 'spread' ? 'on' : ''}`} onClick={() => setLayout('spread')}>
             <span className="lp-book"><i /><i /></span>
-            <b>Two-page book</b><small>Pages side by side, turn like a real book, pop-ups between pages</small>
+            <b>İki sayfalı kitap</b><small>Sayfalar yan yana, gerçek kitap gibi çevrilir, aralarında pop-up’lar</small>
           </button>
           <button className={`layout-chip ${layout === 'single' ? 'on' : ''}`} onClick={() => setLayout('single')}>
             <span className="lp-book single"><i /></span>
-            <b>Single pages</b><small>One page at a time</small>
+            <b>Tek sayfa</b><small>Her seferinde bir sayfa</small>
           </button>
         </div>
-        <div className="mini-label">Page size {layout === 'spread' ? '(each page)' : ''}</div>
+        <div className="mini-label">Sayfa boyutu {layout === 'spread' ? '(her sayfa)' : ''}</div>
         <div className="size-grid">
           {PAGE_SIZES.map((p, i) => (
             <button key={p.label} className={`size-chip ${size === i ? 'on' : ''}`} onClick={() => setSize(i)}>
@@ -47,20 +47,20 @@ function NewJournalDialog({ onClose }: { onClose: () => void }) {
           ))}
           <button className={`size-chip ${isCustom ? 'on' : ''}`} onClick={() => setSize(PAGE_SIZES.length)}>
             <span className="size-shape" style={{ aspectRatio: `${custom.w}/${custom.h}` }} />
-            <small>Custom</small>
+            <small>Özel</small>
           </button>
         </div>
         {isCustom && (
           <div className="row gap">
-            <label className="field"><span className="field-label">Width</span>
+            <label className="field"><span className="field-label">Genişlik</span>
               <input type="number" value={custom.w} onChange={(e) => setCustom({ ...custom, w: Number(e.target.value) })} /></label>
-            <label className="field"><span className="field-label">Height</span>
+            <label className="field"><span className="field-label">Yükseklik</span>
               <input type="number" value={custom.h} onChange={(e) => setCustom({ ...custom, h: Number(e.target.value) })} /></label>
           </div>
         )}
         <div className="row gap end">
-          <button className="btn subtle" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={create}>Create</button>
+          <button className="btn subtle" onClick={onClose}>Vazgeç</button>
+          <button className="btn primary" onClick={create}>Oluştur</button>
         </div>
       </div>
     </div>
@@ -80,7 +80,7 @@ export function Library() {
       setBusy('Preparing backup…');
       s.notify(await exportBackup(setBusy));
     } catch (e) {
-      s.notify(`Backup failed: ${(e as Error).message}`);
+      s.notify(`Yedekleme başarısız: ${(e as Error).message}`);
     } finally {
       setBusy(null);
     }
@@ -94,7 +94,7 @@ export function Library() {
       await s.refreshLibrary();
       s.savePalettes(await palettesRepo.list());
     } catch (e) {
-      s.notify(`Restore failed: ${(e as Error).message}`);
+      s.notify(`Geri yükleme başarısız: ${(e as Error).message}`);
     } finally {
       setBusy(null);
     }
@@ -104,26 +104,26 @@ export function Library() {
     <div className="library">
       <header className="lib-head">
         <div>
-          <h1>My journals</h1>
-          <p className="muted">Everything stays on this tablet. Back up whenever you like.</p>
+          <h1>Günlüklerim</h1>
+          <p className="muted">Her şey bu tablette kalır. İstediğin zaman yedekle.</p>
         </div>
         <span className="spacer" />
         <button className="btn subtle" onClick={async () => {
           const { createShowcaseBook } = await import('../showcase/showcase');
-          setBusy('Building the showcase…');
+          setBusy('Vitrin hazırlanıyor…');
           await createShowcaseBook();
           await s.refreshLibrary();
           setBusy(null);
-        }}>✦ Showcase</button>
-        <button className="btn subtle" onClick={doImport}><Icon name="upload" size={18} /> Restore backup</button>
-        <button className="btn subtle" onClick={doExport}><Icon name="download" size={18} /> Back up (.zip)</button>
-        <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Settings"><Icon name="gear" /></button>
+        }}>✦ Vitrin</button>
+        <button className="btn subtle" onClick={doImport}><Icon name="upload" size={18} /> Yedeği geri yükle</button>
+        <button className="btn subtle" onClick={doExport}><Icon name="download" size={18} /> Yedekle (.zip)</button>
+        <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar"><Icon name="gear" /></button>
       </header>
 
       <div className="shelf">
         <button className="new-book" onClick={() => setCreating(true)}>
           <Icon name="plus" size={36} />
-          <span>New journal</span>
+          <span>Yeni günlük</span>
         </button>
         {library.map((j) => (
           <div key={j.id} className="book-card">
@@ -139,16 +139,16 @@ export function Library() {
             </div>
             {menu === j.id && (
               <div className="book-menu">
-                <button onClick={() => { setMenu(null); void s.duplicateJournal(j.id); }}><Icon name="copy" size={18} /> Duplicate</button>
+                <button onClick={() => { setMenu(null); void s.duplicateJournal(j.id); }}><Icon name="copy" size={18} /> Çoğalt</button>
                 {j.layout !== 'spread' && (
-                  <button onClick={() => { setMenu(null); void s.makeSpreadCopy(j.id); s.notify('Made a two-page copy'); }}>
-                    <Icon name="book" size={18} /> Two-page copy
+                  <button onClick={() => { setMenu(null); void s.makeSpreadCopy(j.id); s.notify('İki sayfalı kopya yapıldı'); }}>
+                    <Icon name="book" size={18} /> İki sayfalı kopya
                   </button>
                 )}
                 <button className="danger" onClick={() => {
                   setMenu(null);
-                  if (confirm(`Delete “${j.title}”? This cannot be undone (unless you have a backup).`)) void s.deleteJournal(j.id);
-                }}><Icon name="trash" size={18} /> Delete</button>
+                  if (confirm(`“${j.title}” silinsin mi? Yedeğin yoksa geri alınamaz.`)) void s.deleteJournal(j.id);
+                }}><Icon name="trash" size={18} /> Sil</button>
               </div>
             )}
           </div>

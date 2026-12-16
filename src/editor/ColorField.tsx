@@ -39,20 +39,20 @@ export function ColorField({ label, value, onChange, allowTransparent }: Props) 
               {all.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <button
-              className="icon-btn" title="Eyedropper"
+              className="icon-btn" title="Renk damlalığı"
               onClick={() => {
                 useStore.getState().startEyedrop((c) => pick(c));
-                useStore.getState().notify('Tap anywhere on the page to pick a colour');
+                useStore.getState().notify('Renk almak için sayfada bir yere dokun');
               }}
             ><Icon name="dropper" /></button>
-            <label className="icon-btn native-color" title="Any colour">
+            <label className="icon-btn native-color" title="Herhangi bir renk">
               <Icon name="palette" />
               <input type="color" value={hexValue} onChange={(e) => pick(e.target.value)} />
             </label>
           </div>
           <div className="swatches">
             {allowTransparent && (
-              <button className="swatch" data-transparent onClick={() => pick('transparent')} title="None" />
+              <button className="swatch" data-transparent onClick={() => pick('transparent')} title="Yok" />
             )}
             {pal.colors.map((c) => (
               <button key={c} className={`swatch ${c === value ? 'on' : ''}`} style={{ background: c }} onClick={() => pick(c)} />
@@ -60,7 +60,7 @@ export function ColorField({ label, value, onChange, allowTransparent }: Props) 
           </div>
           {recent.length > 0 && (
             <>
-              <div className="mini-label">Recent</div>
+              <div className="mini-label">Son kullanılanlar</div>
               <div className="swatches">
                 {recent.map((c) => (
                   <button key={c} className={`swatch ${c === value ? 'on' : ''}`} style={{ background: c }} onClick={() => pick(c)} />

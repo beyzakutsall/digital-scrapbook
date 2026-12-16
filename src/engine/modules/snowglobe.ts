@@ -4,8 +4,8 @@ import { registerModule } from '../modules';
 
 registerModule({
   id: 'snowglobe',
-  name: 'Snow globe',
-  description: 'Swipe or shake to stir up the snow; it drifts down and settles.',
+  name: 'Kar küresi',
+  description: 'Karı karıştırmak için kaydır ya da salla; kar yavaşça iner ve yerleşir.',
   icon: '❄',
   defaultSize: [520, 600],
   defaultConfig: { sky: '#1f3a68', base: '#7a3e2a' },

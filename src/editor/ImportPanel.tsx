@@ -38,7 +38,7 @@ function MetSearch() {
     try {
       setItems((await searchMet(q)).items);
     } catch (e) {
-      useStore.getState().notify(`Museum search failed: ${(e as Error).message}`);
+      useStore.getState().notify(`Müze araması başarısız: ${(e as Error).message}`);
     } finally {
       setLoading(false);
     }
@@ -46,15 +46,15 @@ function MetSearch() {
   return (
     <>
       <form className="row gap" onSubmit={(e) => { e.preventDefault(); void search(); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="roses, butterflies, botanical, vintage map…" />
-        <button className="btn" type="submit" disabled={loading}>{loading ? '…' : 'Search'}</button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="roses, butterfly, botanical, vintage map… (İngilizce)" />
+        <button className="btn" type="submit" disabled={loading}>{loading ? '…' : 'Ara'}</button>
       </form>
       {items && (
         items.length ? (
           <div className="pick-grid photos">
             {items.map((a) => (
               <button key={a.id} className="pick-tile" title={`${a.title} — ${a.artist || 'unknown'} ${a.date}`}
-                onClick={() => void busy('Bringing it in…', async () => {
+                onClick={() => void busy('Getiriliyor…', async () => {
                   const blob = await getBlob(a.full);
                   const meta = await importImage(blob, a.title.slice(0, 60), 'museum', 'Museum');
                   bumpAssets();
@@ -65,9 +65,9 @@ function MetSearch() {
               </button>
             ))}
           </div>
-        ) : <p className="muted small">Nothing public-domain found — try other words.</p>
+        ) : <p className="muted small">Kamu malı bir eser bulunamadı: başka sözcükler dene.</p>
       )}
-      <p className="hint">Open Access works from The Met (CC0, free to use).</p>
+      <p className="hint">The Met’in Açık Erişim eserleri (CC0, serbestçe kullanılabilir).</p>
     </>
   );
 }
@@ -80,7 +80,7 @@ function CanvaPicker() {
   const [next, setNext] = useState<string | undefined>();
   const s = useStore.getState();
   const load = async (more = false) => {
-    const r = await busy('Looking in your Canva…', () => listDesigns(q, more ? next : undefined));
+    const r = await busy('Canva’na bakılıyor…', () => listDesigns(q, more ? next : undefined));
     if (r) {
       setItems((cur) => (more && cur ? [...cur, ...r.items] : r.items));
       setNext(r.next);
@@ -91,24 +91,24 @@ function CanvaPicker() {
   if (!proxy) {
     return (
       <>
-        <p className="muted small">The Canva picker needs a one-time setup (a private Canva integration and a tiny helper). Until then, share designs from the Canva app → Scrapbook.</p>
-        <input placeholder="Canva helper address (https://…)" defaultValue="" onBlur={(e) => e.target.value.trim() && s.updateSettings({ canvaProxy: e.target.value.trim() })} />
+        <p className="muted small">Canva seçici bir kerelik kurulum ister (özel bir Canva entegrasyonu ve küçük bir yardımcı). O zamana kadar tasarımları Canva uygulamasından → Scrapbook ile paylaş.</p>
+        <input placeholder="Canva yardımcı adresi (https://…)" defaultValue="" onBlur={(e) => e.target.value.trim() && s.updateSettings({ canvaProxy: e.target.value.trim() })} />
       </>
     );
   }
   if (!signed) {
-    return <button className="btn" onClick={() => void busy('Waiting for Canva…', async () => { await canvaSignIn(); setSigned(true); })}>Sign in to Canva</button>;
+    return <button className="btn" onClick={() => void busy('Canva bekleniyor…', async () => { await canvaSignIn(); setSigned(true); })}>Canva’ya giriş yap</button>;
   }
   return (
     <>
       <form className="row gap" onSubmit={(e) => { e.preventDefault(); void load(); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your designs" />
-        <button className="btn" type="submit">Search</button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tasarımlarında ara" />
+        <button className="btn" type="submit">Ara</button>
       </form>
       {items && (
         <div className="pick-grid photos">
           {items.map((d) => (
-            <button key={d.id} className="pick-tile" title={d.title} onClick={() => void busy(`Exporting “${d.title}”…`, async () => {
+            <button key={d.id} className="pick-tile" title={d.title} onClick={() => void busy(`“${d.title}” dışa aktarılıyor…`, async () => {
               const urls = await exportDesign(d.id);
               let i = 0;
               for (const u of urls) {
@@ -125,8 +125,8 @@ function CanvaPicker() {
         </div>
       )}
       <div className="row gap">
-        {next && <button className="btn subtle" onClick={() => void load(true)}>More</button>}
-        <button className="btn subtle" onClick={() => { canvaSignOut(); setSigned(false); setItems(null); }}>Sign out</button>
+        {next && <button className="btn subtle" onClick={() => void load(true)}>Daha fazla</button>}
+        <button className="btn subtle" onClick={() => { canvaSignOut(); setSigned(false); setItems(null); }}>Çıkış yap</button>
       </div>
     </>
   );
@@ -136,7 +136,7 @@ export function ImportPanel() {
   const s = useStore.getState();
   const [pin, setPin] = useState('');
   const [pinQ, setPinQ] = useState('');
-  const bring = (fn: () => Promise<File[]>, folder = 'Photos') => void busy('Bringing your photos in…', async () => {
+  const bring = (fn: () => Promise<File[]>, folder = 'Photos') => void busy('Fotoğrafların getiriliyor…', async () => {
     const files = await fn();
     if (files.length) {
       await addImagesFromFiles(files, 'local', folder);
@@ -144,11 +144,11 @@ export function ImportPanel() {
     }
   });
   return (
-    <Sheet title="Add pictures" onClose={() => s.setPanel('import')}>
+    <Sheet title="Resim ekle" onClose={() => s.setPanel('import')}>
       <div className="import-big">
-        <button onClick={() => bring(pickFromGallery)}><Icon name="image" size={30} /><span>Gallery</span><small>pick many</small></button>
-        <button onClick={() => bring(takePhoto)}><Icon name="camera" size={30} /><span>Camera</span><small>take a photo</small></button>
-        <button onClick={() => bring(() => pickFiles('image/*'))}><Icon name="upload" size={30} /><span>Files</span><small>PNG, JPG, SVG</small></button>
+        <button onClick={() => bring(pickFromGallery)}><Icon name="image" size={30} /><span>Galeri</span><small>çoklu seç</small></button>
+        <button onClick={() => bring(takePhoto)}><Icon name="camera" size={30} /><span>Kamera</span><small>fotoğraf çek</small></button>
+        <button onClick={() => bring(() => pickFiles('image/*'))}><Icon name="upload" size={30} /><span>Dosyalar</span><small>PNG, JPG, SVG</small></button>
       </div>
 
       <Section title="Pinterest">
@@ -158,32 +158,32 @@ export function ImportPanel() {
           if (isNative) void InAppBrowser.openInExternalBrowser({ url });
           else window.open(url, '_blank');
         }}>
-          <input value={pinQ} onChange={(e) => setPinQ(e.target.value)} placeholder="Search Pinterest for…" />
-          <button className="btn" type="submit">Open</button>
+          <input value={pinQ} onChange={(e) => setPinQ(e.target.value)} placeholder="Pinterest’te ara…" />
+          <button className="btn" type="submit">Aç</button>
         </form>
-        <p className="hint">On a pin: Share → Scrapbook and it lands in your inventory (Pinterest folder). Or copy its link:</p>
+        <p className="hint">Bir pinde: Paylaş → Scrapbook; envanterine (Pinterest klasörü) gelir. Ya da bağlantısını kopyala:</p>
         <form className="row gap" onSubmit={(e) => {
           e.preventDefault();
           if (!pin.trim()) return;
-          void busy('Fetching the pin…', async () => {
+          void busy('Pin alınıyor…', async () => {
             const m = await importFromLink(pin.trim());
             placeAsset(m);
             setPin('');
           });
         }}>
-          <input value={pin} onChange={(e) => setPin(e.target.value)} placeholder="Paste a pin link" />
+          <input value={pin} onChange={(e) => setPin(e.target.value)} placeholder="Pin bağlantısı yapıştır" />
           <button type="button" className="btn subtle" onClick={async () => {
-            try { setPin(await navigator.clipboard.readText()); } catch { s.notify('Long-press the box → Paste'); }
-          }}>Paste</button>
-          <button className="btn" type="submit">Add</button>
+            try { setPin(await navigator.clipboard.readText()); } catch { s.notify('Kutuya uzun bas → Yapıştır'); }
+          }}>Yapıştır</button>
+          <button className="btn" type="submit">Ekle</button>
         </form>
       </Section>
 
-      <Section title="Canva — only what you pick">
+      <Section title="Canva: yalnızca seçtiğin">
         <CanvaPicker />
       </Section>
 
-      <Section title="Museum art (public domain)">
+      <Section title="Müze eserleri (kamu malı)">
         <MetSearch />
       </Section>
     </Sheet>

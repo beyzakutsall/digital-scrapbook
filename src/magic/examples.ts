@@ -62,7 +62,7 @@ c.onpointerdown=()=>{scrapbook.sound('pop',{pitch:.6});scrapbook.sound('sparkle'
 (function loop(){g.clearRect(0,0,W,H);popper();for(const p of P){p.vy+=.25*H/500;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;p.life-=.006;
  g.save();g.translate(p.x,p.y);g.rotate(p.r);g.globalAlpha=Math.max(0,p.life);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/4,p.s,p.s/2*Math.abs(Math.cos(p.r*2))+1);g.restore();}
  for(let i=P.length-1;i>=0;i--)if(P[i].life<=0||P[i].y>H+20)P.splice(i,1);
- if(!P.length){g.fillStyle='#7c2d12';g.font='600 '+Math.round(H*.06)+'px system-ui';g.textAlign='center';g.fillText('tap to pop!',W*.5,H*.62);}requestAnimationFrame(loop);})();
+ if(!P.length){g.fillStyle='#7c2d12';g.font='600 '+Math.round(H*.06)+'px system-ui';g.textAlign='center';g.fillText('patlatmak için dokun!',W*.5,H*.62);}requestAnimationFrame(loop);})();
 </script>`;
 
 const dandelion = `<canvas id="c"></canvas><script>
@@ -83,11 +83,11 @@ function seed(x,y,rot){g.save();g.translate(x,y);g.rotate(rot+Math.PI/2);g.strok
 </script>`;
 
 export const MAGIC_EXAMPLES: MagicDef[] = [
-  { id: 'bubblewrap', title: 'Bubble wrap', icon: '🫧', w: 600, h: 420, code: bubbleWrap },
-  { id: 'fireflies', title: 'Firefly jar', icon: '🫙', w: 380, h: 520, light: true, code: fireflyJar },
-  { id: 'rainwindow', title: 'Rainy window', icon: '🌧️', w: 560, h: 560, code: rainyWindow },
-  { id: 'confetti', title: 'Confetti popper', icon: '🎉', w: 520, h: 640, code: confetti },
-  { id: 'dandelion', title: 'Make a wish', icon: '🌼', w: 520, h: 640, code: dandelion },
+  { id: 'bubblewrap', title: 'Patpat', icon: '🫧', w: 600, h: 420, code: bubbleWrap },
+  { id: 'fireflies', title: 'Ateşböceği kavanozu', icon: '🫙', w: 380, h: 520, light: true, code: fireflyJar },
+  { id: 'rainwindow', title: 'Yağmurlu cam', icon: '🌧️', w: 560, h: 560, code: rainyWindow },
+  { id: 'confetti', title: 'Konfeti patlatıcı', icon: '🎉', w: 520, h: 640, code: confetti },
+  { id: 'dandelion', title: 'Dilek tut', icon: '🌼', w: 520, h: 640, code: dandelion },
 ];
 
 /** What to paste into a chat with Claude to get a new magic box. */

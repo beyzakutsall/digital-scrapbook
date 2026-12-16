@@ -40,20 +40,20 @@ function Row({ l, depth }: { l: Layer; depth: number }) {
         )}
         <Thumb l={l} />
         <span className="layer-name">{l.name}</span>
-        <button className="icon-btn tiny" title={l.hidden ? 'Show' : 'Hide'}
+        <button className="icon-btn tiny" title={l.hidden ? 'Göster' : 'Gizle'}
           onClick={(e) => { e.stopPropagation(); s().updateLayer(l.id, { hidden: !l.hidden }); }}>
           <Icon name={l.hidden ? 'eyeOff' : 'eye'} size={18} />
         </button>
-        <button className="icon-btn tiny" title={l.locked ? 'Unlock' : 'Lock'}
+        <button className="icon-btn tiny" title={l.locked ? 'Kilidi aç' : 'Kilitle'}
           onClick={(e) => { e.stopPropagation(); s().updateLayer(l.id, { locked: !l.locked }); }}>
           <Icon name={l.locked ? 'lock' : 'unlock'} size={18} />
         </button>
         {depth === 0 && (
           <>
-            <button className="icon-btn tiny" title="Forward" onClick={(e) => { e.stopPropagation(); s().reorder(l.id, 'up'); }}>
+            <button className="icon-btn tiny" title="Öne" onClick={(e) => { e.stopPropagation(); s().reorder(l.id, 'up'); }}>
               <Icon name="up" size={18} />
             </button>
-            <button className="icon-btn tiny" title="Backward" onClick={(e) => { e.stopPropagation(); s().reorder(l.id, 'down'); }}>
+            <button className="icon-btn tiny" title="Arkaya" onClick={(e) => { e.stopPropagation(); s().reorder(l.id, 'down'); }}>
               <Icon name="down" size={18} />
             </button>
           </>
@@ -73,24 +73,24 @@ export function LayersPanel() {
   const s = useStore.getState();
   const single = selection.length === 1 ? s.findLayer(selection[0]) : null;
   return (
-    <Sheet title="Layers" onClose={() => s.setPanel('layers')}>
+    <Sheet title="Katmanlar" onClose={() => s.setPanel('layers')}>
       <div className="row gap wrap">
         <button className="btn subtle" disabled={selection.length < 2} onClick={() => s.groupSelection()}>
-          <Icon name="group" size={18} /> Group
+          <Icon name="group" size={18} /> Grupla
         </button>
         <button className="btn subtle" disabled={single?.kind !== 'group'} onClick={() => single && s.ungroup(single.id)}>
-          <Icon name="ungroup" size={18} /> Ungroup
+          <Icon name="ungroup" size={18} /> Grubu çöz
         </button>
         <button className="btn subtle" disabled={!single} onClick={() => single && s.reorder(single.id, 'top')}>
-          <Icon name="toTop" size={18} /> Front
+          <Icon name="toTop" size={18} /> En öne
         </button>
         <button className="btn subtle" disabled={!single} onClick={() => single && s.reorder(single.id, 'bottom')}>
-          <Icon name="toBottom" size={18} /> Back
+          <Icon name="toBottom" size={18} /> En arkaya
         </button>
       </div>
-      <p className="hint">Tick the circles (or long-press items on the page) to select several layers.</p>
+      <p className="hint">Birden fazla katman seçmek için dairelere dokun (ya da sayfadaki öğelere uzun bas).</p>
       <div className="layer-list">
-        {page.layers.length === 0 && <p className="muted">This page is empty.</p>}
+        {page.layers.length === 0 && <p className="muted">Bu sayfa boş.</p>}
         {[...page.layers].reverse().map((l) => <Row key={l.id} l={l} depth={0} />)}
       </div>
     </Sheet>

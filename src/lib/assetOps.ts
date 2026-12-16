@@ -33,7 +33,7 @@ async function withBusy<T>(msg: string, fn: (set: (m: string) => void) => Promis
     return await fn(set);
   } catch (e) {
     console.error(e);
-    useStore.getState().notify(`Something went wrong: ${(e as Error).message}`);
+    useStore.getState().notify(`Bir şeyler ters gitti: ${(e as Error).message}`);
     return null;
   } finally {
     useStore.setState({ busy: null });
@@ -41,11 +41,11 @@ async function withBusy<T>(msg: string, fn: (set: (m: string) => void) => Promis
 }
 
 export function cutOut(meta: AssetMeta) {
-  return withBusy('Removing background…', async (set) => {
+  return withBusy('Arka plan siliniyor…', async (set) => {
     const src = await assetsRepo.blob(meta.id, meta.mime);
-    if (!src) throw new Error('image missing');
+    if (!src) throw new Error('resim bulunamadı');
     const raw = await removeBackground(src, (p) => set(`Loading the cut-out model… ${p}%`));
-    set('Tidying edges…');
+    set('Kenarlar düzeltiliyor…');
     const url = URL.createObjectURL(raw);
     const img = await loadImage(url);
     URL.revokeObjectURL(url);
@@ -63,9 +63,9 @@ export function cutOut(meta: AssetMeta) {
 }
 
 export function stickerize(meta: AssetMeta, opt: StickerOptions) {
-  return withBusy('Making sticker…', async () => {
+  return withBusy('Sticker yapılıyor…', async () => {
     const src = await assetsRepo.blob(meta.id, meta.mime);
-    if (!src) throw new Error('image missing');
+    if (!src) throw new Error('resim bulunamadı');
     // keep the border width proportional to the image size
     const scale = Math.max(meta.w ?? 800, meta.h ?? 800) / 800;
     const blob = await makeSticker(src, { ...opt, border: opt.border * scale, smooth: opt.smooth * scale });
@@ -115,7 +115,7 @@ export async function cutOutLayer(l: ImageLayer, sticker?: StickerOptions) {
       const k = (final.w ?? 1) / Math.max(1, cut.w ?? 1);
       useStore.getState().updateLayer(l.id, { assetId: final.id, w: after.w * k, h: after.w * k * ((final.h ?? 1) / Math.max(1, final.w ?? 1)) } as Partial<ImageLayer>);
     }
-    useStore.getState().notify(sticker ? 'Sticker made ✂︎ (saved to Stickers)' : 'Background removed (saved to Cutouts)');
+    useStore.getState().notify(sticker ? 'Sticker hazır ✂︎ (Stickerlar klasöründe)' : 'Arka plan silindi (Kesikler klasöründe)');
   }
 }
 
@@ -125,7 +125,7 @@ export async function stickerizeLayer(l: ImageLayer, opt: StickerOptions) {
   const st = await stickerize(meta, opt);
   if (st) {
     replaceLayerAsset(l, st);
-    useStore.getState().notify('Sticker made (saved to Stickers)');
+    useStore.getState().notify('Sticker hazır (Stickerlar klasöründe)');
   }
 }
 

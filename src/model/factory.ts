@@ -57,11 +57,11 @@ export const FONTS: { family: string; label: string; cat: FontCat; tr?: false }[
 ];
 
 export const PAGE_SIZES = [
-  { label: 'Portrait (A5)', w: 1240, h: 1754 },
-  { label: 'Square', w: 1500, h: 1500 },
-  { label: 'Landscape 4:3', w: 1800, h: 1350 },
-  { label: 'Travelers notebook', w: 1100, h: 2100 },
-  { label: 'Wide 16:9', w: 1920, h: 1080 },
+  { label: 'Dikey (A5)', w: 1240, h: 1754 },
+  { label: 'Kare', w: 1500, h: 1500 },
+  { label: 'Yatay 4:3', w: 1800, h: 1350 },
+  { label: 'Traveler’s defter', w: 1100, h: 2100 },
+  { label: 'Geniş 16:9', w: 1920, h: 1080 },
 ];
 
 export const BUILTIN_PALETTES: Palette[] = [

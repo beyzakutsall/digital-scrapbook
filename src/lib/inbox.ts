@@ -34,12 +34,12 @@ export async function collectInbox() {
         const text = await backend.readText(`inbox/${f}`);
         await backend.remove(`inbox/${f}`);
         if (text) {
-          useStore.setState({ busy: 'Fetching the shared pin…' });
+          useStore.setState({ busy: 'Paylaşılan pin alınıyor…' });
           try {
             await importFromLink(text, /pin\.it|pinterest\./i.test(text) ? 'Pinterest' : folderFor(f));
             n++;
           } catch (e) {
-            useStore.getState().notify(`Couldn’t import that link: ${(e as Error).message}`);
+            useStore.getState().notify(`Bu bağlantı alınamadı: ${(e as Error).message}`);
           } finally {
             useStore.setState({ busy: null });
           }
@@ -59,7 +59,7 @@ export async function collectInbox() {
     }
     if (n) {
       bumpAssets();
-      useStore.getState().notify(`${n} shared image${n > 1 ? 's' : ''} added to your inventory`);
+      useStore.getState().notify(`${n} paylaşılan resim envantere eklendi`);
     }
   } finally {
     checking = false;
@@ -90,5 +90,5 @@ export async function syncCanvaPack() {
   }
   useStore.getState().updateSettings({ importedPack: [...done] });
   bumpAssets();
-  useStore.getState().notify(`${fresh.length} Canva design${fresh.length > 1 ? 's' : ''} added to Stickers → Canva`);
+  useStore.getState().notify(`${fresh.length} Canva tasarımı Stickerlar → Canva klasörüne eklendi`);
 }

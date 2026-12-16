@@ -72,12 +72,12 @@ export function JournalOverview() {
   return (
     <div className="overview">
       <header className="ov-head">
-        <button className="icon-btn" onClick={() => s.closeJournal()} aria-label="Library"><Icon name="back" /></button>
+        <button className="icon-btn" onClick={() => s.closeJournal()} aria-label="Kitaplık"><Icon name="back" /></button>
         <span className="spacer" />
       </header>
       <div className="ov-title">
         <h1>{journal.title}</h1>
-        <small><Icon name="pages" size={15} /> {n} pages</small>
+        <small><Icon name="pages" size={15} /> {n} sayfa</small>
       </div>
       <div
         className="ov-stage" ref={box}
@@ -105,17 +105,17 @@ export function JournalOverview() {
         })}
       </div>
       <div className="ov-actions">
-        <button className="round-btn" title="Read" onClick={() => { s.setPage(current); s.setMode('play'); useStore.setState({ screen: 'editor' }); }}>
+        <button className="round-btn" title="Oku" onClick={() => { s.setPage(current); s.setMode('play'); useStore.setState({ screen: 'editor' }); }}>
           <Icon name="book" />
         </button>
-        <button className="round-btn" title="Edit this page" onClick={() => { s.setPage(current); useStore.setState({ screen: 'editor', mode: 'edit' }); }}>
+        <button className="round-btn" title="Bu sayfayı düzenle" onClick={() => { s.setPage(current); useStore.setState({ screen: 'editor', mode: 'edit' }); }}>
           <Icon name="edit" />
         </button>
-        <button className="round-btn" title="Delete page" disabled={n < 2}
-          onClick={() => { if (confirm(`Delete page ${current + 1}?`)) { s.deletePage(current); setPos(Math.min(current, n - 2)); } }}>
+        <button className="round-btn" title="Sayfayı sil" disabled={n < 2}
+          onClick={() => { if (confirm(`${current + 1}. sayfa silinsin mi?`)) { s.deletePage(current); setPos(Math.min(current, n - 2)); } }}>
           <Icon name="trash" />
         </button>
-        <button className="round-btn" title="New page" onClick={() => { s.addPage(current); setPos(current + 1); }}>
+        <button className="round-btn" title="Yeni sayfa" onClick={() => { s.addPage(current); setPos(current + 1); }}>
           <Icon name="plus" />
         </button>
       </div>

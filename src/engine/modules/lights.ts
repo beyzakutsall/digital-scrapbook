@@ -117,8 +117,8 @@ function bulb(c2: Ctx2, x: number, y: number, r: number, ang: number, col: strin
 
 registerModule({
   id: 'fairylights',
-  name: 'Fairy lights',
-  description: 'A string of twinkling bulbs. Tap to change how they blink.',
+  name: 'Peri ışıkları',
+  description: 'Göz kırpan ampullerden bir dizi. Yanıp sönme biçimini değiştirmek için dokun.',
   icon: '💡',
   defaultSize: [900, 300],
   defaultConfig: { palette: 'warm', pattern: 'twinkle', count: 14, sag: 0.45, wire: '#3d3a2c' },
@@ -176,8 +176,8 @@ registerModule({
 
 registerModule({
   id: 'marquee',
-  name: 'Marquee frame',
-  description: 'Bulbs chasing round a frame, like an old cinema sign. Put a photo inside.',
+  name: 'Işıklı çerçeve',
+  description: 'Eski sinema tabelası gibi çerçevede dönen ampuller. İçine bir fotoğraf koy.',
   icon: '🎞️',
   defaultSize: [700, 520],
   defaultConfig: { palette: 'warm', pattern: 'chase', spacing: 46 },
@@ -224,8 +224,8 @@ registerModule({
 
 registerModule({
   id: 'candle',
-  name: 'Candle',
-  description: 'A flickering candle. Tap to blow it out, tap again to light it.',
+  name: 'Mum',
+  description: 'Titreyen bir mum. Üflemek için dokun, yakmak için yine dokun.',
   icon: '🕯️',
   defaultSize: [220, 460],
   defaultConfig: { wax: '#f4e9d8', lit: true },
@@ -335,8 +335,8 @@ registerModule({
 
 registerModule({
   id: 'sparkles',
-  name: 'Sparkles',
-  description: 'Little stars that twinkle in and out. Tap for a burst.',
+  name: 'Işıltılar',
+  description: 'Yanıp sönen minik yıldızlar. Patlama için dokun.',
   icon: '✨',
   defaultSize: [600, 400],
   defaultConfig: { color: '#fff3b0', density: 18 },

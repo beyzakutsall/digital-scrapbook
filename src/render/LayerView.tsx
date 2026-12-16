@@ -110,7 +110,7 @@ function Content({ l, env, split }: { l: Layer; env: RenderEnv; split?: boolean 
       if (env.snapshot && l.moduleId === 'magicbox') {
         return (
           <div className="magic-still">
-            <span>🪄</span><b>{String(l.config.title ?? 'Magic box')}</b>
+            <span>🪄</span><b>{String(l.config.title ?? 'Sihirli kutu')}</b>
           </div>
         );
       }

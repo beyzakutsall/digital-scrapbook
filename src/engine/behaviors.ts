@@ -43,16 +43,16 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'pull',
-  label: 'Pull-tab / string',
+  label: 'Çekme şeridi / ip',
   icon: '⇣',
-  description: 'Drag this along a direction to drive a channel from 0 to 1. Other layers can follow the channel.',
+  description: 'Bir yöne sürükledikçe bir kanalı 0’dan 1’e götürür. Diğer katmanlar bu kanalı izleyebilir.',
   params: [
-    { key: 'channel', label: 'Channel', kind: 'channel' },
-    { key: 'direction', label: 'Pull direction', kind: 'select', options: ['down', 'up', 'left', 'right'].map((v) => ({ value: v, label: v })) },
-    { key: 'distance', label: 'Pull distance', kind: 'number', min: 40, max: 1500, step: 10 },
-    { key: 'springBack', label: 'Springs back when released', kind: 'bool' },
-    { key: 'latch', label: 'Stays done once fully pulled', kind: 'bool' },
-    { key: 'stretch', label: 'Elastic string look', kind: 'bool' },
+    { key: 'channel', label: 'Kanal', kind: 'channel' },
+    { key: 'direction', label: 'Çekme yönü', kind: 'select', options: [{ value: 'down', label: 'aşağı' }, { value: 'up', label: 'yukarı' }, { value: 'left', label: 'sola' }, { value: 'right', label: 'sağa' }] },
+    { key: 'distance', label: 'Çekme mesafesi', kind: 'number', min: 40, max: 1500, step: 10 },
+    { key: 'springBack', label: 'Bırakınca geri yaylanır', kind: 'bool' },
+    { key: 'latch', label: 'Sonuna kadar çekilince öyle kalır', kind: 'bool' },
+    { key: 'stretch', label: 'Esnek ip görünümü', kind: 'bool' },
   ],
   defaults: { channel: 'pull', direction: 'down', distance: 300, springBack: true, latch: false, stretch: true },
   attach({ rt, h, params }) {
@@ -111,14 +111,14 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'path',
-  label: 'Follow a path',
+  label: 'Yolu izle',
   icon: '〰',
-  description: 'Moves along a path you draw as the channel goes from 0 to 1 (e.g. a character climbing a tree).',
+  description: 'Kanal 0’dan 1’e giderken çizdiğin yol boyunca ilerler (ör. ağaca tırmanan bir karakter).',
   params: [
-    { key: 'channel', label: 'Driven by channel', kind: 'channel' },
-    { key: 'points', label: 'Path', kind: 'path', hint: 'Tap “Draw path” then tap points on the page.' },
-    { key: 'orient', label: 'Turn to face the path', kind: 'bool' },
-    { key: 'hop', label: 'Little hops while moving', kind: 'number', min: 0, max: 40 },
+    { key: 'channel', label: 'Süren kanal', kind: 'channel' },
+    { key: 'points', label: 'Yol', kind: 'path', hint: '“Yol çiz”e dokun, sonra sayfada noktalara dokun.' },
+    { key: 'orient', label: 'Yola doğru dön', kind: 'bool' },
+    { key: 'hop', label: 'Giderken küçük zıplamalar', kind: 'number', min: 0, max: 40 },
   ],
   defaults: { channel: 'pull', points: [], orient: false, hop: 10 },
   attach({ rt, h, params }) {
@@ -152,19 +152,19 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'appear',
-  label: 'Appear on channel',
+  label: 'Kanalla belir',
   icon: '✦',
-  description: 'Shows, pops, grows or glows when a channel passes a threshold — e.g. a star lighting up at the top.',
+  description: 'Bir kanal eşiği geçince belirir, fırlar, büyür ya da parlar; ör. tepede yanan bir yıldız.',
   params: [
-    { key: 'channel', label: 'Channel', kind: 'channel' },
-    { key: 'from', label: 'Start at', kind: 'number', min: 0, max: 1, step: 0.01 },
-    { key: 'to', label: 'Fully shown at', kind: 'number', min: 0, max: 1, step: 0.01 },
+    { key: 'channel', label: 'Kanal', kind: 'channel' },
+    { key: 'from', label: 'Başlangıç', kind: 'number', min: 0, max: 1, step: 0.01 },
+    { key: 'to', label: 'Tamamen göründüğü an', kind: 'number', min: 0, max: 1, step: 0.01 },
     {
-      key: 'effect', label: 'Effect', kind: 'select',
-      options: [{ value: 'pop', label: 'Pop in (springy)' }, { value: 'fade', label: 'Fade in' }, { value: 'grow', label: 'Grow' }, { value: 'glow', label: 'Glow' }, { value: 'drop', label: 'Drop into place' }],
+      key: 'effect', label: 'Efekt', kind: 'select',
+      options: [{ value: 'pop', label: 'Fırla (yaylı)' }, { value: 'fade', label: 'Yavaşça belir' }, { value: 'grow', label: 'Büyü' }, { value: 'glow', label: 'Parla' }, { value: 'drop', label: 'Yerine düş' }],
     },
-    { key: 'sparkle', label: 'Sparkle burst when complete', kind: 'bool' },
-    { key: 'reverse', label: 'Disappear instead', kind: 'bool' },
+    { key: 'sparkle', label: 'Bitince ışıltı patlaması', kind: 'bool' },
+    { key: 'reverse', label: 'Tersine: kaybol', kind: 'bool' },
   ],
   defaults: { channel: 'pull', from: 0.85, to: 1, effect: 'pop', sparkle: true, reverse: false },
   attach({ rt, h, params }) {
@@ -210,12 +210,12 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'spin',
-  label: 'Rotate with channel',
+  label: 'Kanalla dön',
   icon: '↻',
-  description: 'Rotates as a channel changes.',
+  description: 'Kanal değiştikçe döner.',
   params: [
-    { key: 'channel', label: 'Channel', kind: 'channel' },
-    { key: 'degrees', label: 'Degrees at 1', kind: 'number', min: -1080, max: 1080, step: 5 },
+    { key: 'channel', label: 'Kanal', kind: 'channel' },
+    { key: 'degrees', label: '1’deki açı', kind: 'number', min: -1080, max: 1080, step: 5 },
   ],
   defaults: { channel: 'pull', degrees: 360 },
   attach({ rt, h, params }) {
@@ -229,14 +229,14 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'flap',
-  label: 'Hinged flap',
+  label: 'Menteşeli kapak',
   icon: '⌐',
-  description: 'Opens on a hinge in 3D like a paper flap or envelope lid. Tap to open/close, or drag it.',
+  description: 'Kağıt kapak ya da zarf kapağı gibi menteşesinden 3D açılır. Açıp kapamak için dokun ya da sürükle.',
   params: [
-    { key: 'hinge', label: 'Hinge side', kind: 'select', options: ['top', 'left', 'right', 'bottom'].map((v) => ({ value: v, label: v })) },
-    { key: 'angle', label: 'Open angle', kind: 'number', min: 30, max: 180, step: 5 },
-    { key: 'channel', label: 'Also drive channel', kind: 'channel' },
-    { key: 'backColor', label: 'Back of the paper', kind: 'color' },
+    { key: 'hinge', label: 'Menteşe tarafı', kind: 'select', options: [{ value: 'top', label: 'üst' }, { value: 'left', label: 'sol' }, { value: 'right', label: 'sağ' }, { value: 'bottom', label: 'alt' }] },
+    { key: 'angle', label: 'Açılma açısı', kind: 'number', min: 30, max: 180, step: 5 },
+    { key: 'channel', label: 'Kanalı da sür', kind: 'channel' },
+    { key: 'backColor', label: 'Kağıdın arkası', kind: 'color' },
   ],
   defaults: { hinge: 'left', angle: 160, channel: '', backColor: '#f3e9d7' },
   attach({ rt, h, params }) {
@@ -304,12 +304,12 @@ registerBehavior({
   type: 'popup',
   label: '2.5D pop-up',
   icon: '❀',
-  description: 'Unfolds out of the page with depth when the page opens or when tapped. Works best on a group (each child becomes a layer of depth).',
+  description: 'Sayfa açılınca ya da dokununca derinlikle sayfadan açılır. En iyi bir grupta çalışır (her alt katman bir derinlik katmanı olur).',
   params: [
-    { key: 'trigger', label: 'Unfolds', kind: 'select', options: [{ value: 'open', label: 'when the page opens' }, { value: 'tap', label: 'when tapped' }] },
-    { key: 'depth', label: 'Depth', kind: 'number', min: 0, max: 200 },
-    { key: 'stagger', label: 'Stagger (s)', kind: 'number', min: 0, max: 0.5, step: 0.01 },
-    { key: 'tilt', label: 'Reacts to tilting the tablet', kind: 'bool' },
+    { key: 'trigger', label: 'Açılır', kind: 'select', options: [{ value: 'open', label: 'sayfa açılınca' }, { value: 'tap', label: 'dokununca' }] },
+    { key: 'depth', label: 'Derinlik', kind: 'number', min: 0, max: 200 },
+    { key: 'stagger', label: 'Gecikme aralığı (sn)', kind: 'number', min: 0, max: 0.5, step: 0.01 },
+    { key: 'tilt', label: 'Tablet eğilince tepki verir', kind: 'bool' },
   ],
   defaults: { trigger: 'open', depth: 70, stagger: 0.12, tilt: true },
   attach({ rt, h, params }) {
@@ -368,10 +368,10 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'parallax',
-  label: 'Tilt parallax',
+  label: 'Eğim paralaksı',
   icon: '◫',
-  description: 'Shifts with the tablet’s gyroscope, as if it floats above or sinks below the page.',
-  params: [{ key: 'depth', label: 'Depth (− below, + above)', kind: 'number', min: -1, max: 1, step: 0.05 }],
+  description: 'Tabletin jiroskopuyla kayar; sanki sayfanın üstünde yüzüyor ya da içine gömülüyor.',
+  params: [{ key: 'depth', label: 'Derinlik (− altında, + üstünde)', kind: 'number', min: -1, max: 1, step: 0.05 }],
   defaults: { depth: 0.5 },
   attach({ rt, h, params }) {
     const d = num(params.depth, 0.5);
@@ -390,13 +390,13 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'ambient',
-  label: 'Ambient motion',
+  label: 'Kendiliğinden hareket',
   icon: '∿',
-  description: 'Keeps gently moving on its own.',
+  description: 'Kendi kendine hafifçe hareket eder.',
   params: [
-    { key: 'kind', label: 'Motion', kind: 'select', options: ['float', 'sway', 'pulse', 'spin', 'flicker', 'swim'].map((v) => ({ value: v, label: v })) },
-    { key: 'speed', label: 'Speed', kind: 'number', min: 0.1, max: 4, step: 0.1 },
-    { key: 'amount', label: 'Amount', kind: 'number', min: 0, max: 60 },
+    { key: 'kind', label: 'Hareket', kind: 'select', options: [{ value: 'float', label: 'süzül' }, { value: 'sway', label: 'salın' }, { value: 'pulse', label: 'nabız' }, { value: 'spin', label: 'dön' }, { value: 'flicker', label: 'titreş' }, { value: 'swim', label: 'yüz' }] },
+    { key: 'speed', label: 'Hız', kind: 'number', min: 0.1, max: 4, step: 0.1 },
+    { key: 'amount', label: 'Miktar', kind: 'number', min: 0, max: 60 },
   ],
   defaults: { kind: 'float', speed: 1, amount: 12 },
   attach({ rt, h, params }) {
@@ -423,10 +423,10 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'burst',
-  label: 'Tap for confetti',
+  label: 'Dokun, konfeti',
   icon: '✺',
-  description: 'Tapping it bursts hearts, stars or confetti and gives a little bounce.',
-  params: [{ key: 'shape', label: 'Particles', kind: 'select', options: ['heart', 'star', 'confetti', 'dot'].map((v) => ({ value: v, label: v })) }],
+  description: 'Dokununca kalp, yıldız ya da konfeti saçar ve hafifçe zıplar.',
+  params: [{ key: 'shape', label: 'Parçacık', kind: 'select', options: [{ value: 'heart', label: 'kalp' }, { value: 'star', label: 'yıldız' }, { value: 'confetti', label: 'konfeti' }, { value: 'dot', label: 'nokta' }] }],
   defaults: { shape: 'heart' },
   attach({ rt, h, params }) {
     const s = new Spring(1, 400, 12);
@@ -447,9 +447,9 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'peel',
-  label: 'Peelable sticker',
+  label: 'Soyulabilir sticker',
   icon: '⤤',
-  description: 'In reading mode you can peel it up, move it and stick it down again.',
+  description: 'Okuma modunda kaldırıp taşıyabilir ve yeniden yapıştırabilirsin.',
   params: [],
   defaults: {},
   attach({ h }) {
@@ -492,13 +492,13 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'scratch',
-  label: 'Scratch-off foil',
+  label: 'Kazı kazan folyo',
   icon: '▦',
-  description: 'Covers this layer with foil you scratch away with your finger.',
+  description: 'Bu katmanı parmağınla kazıdığın bir folyoyla örter.',
   params: [
-    { key: 'foil', label: 'Foil', kind: 'select', options: ['silver', 'gold', 'holo', 'pink'].map((v) => ({ value: v, label: v })) },
-    { key: 'brush', label: 'Finger size', kind: 'number', min: 10, max: 120 },
-    { key: 'label', label: 'Show “scratch me”', kind: 'bool' },
+    { key: 'foil', label: 'Folyo', kind: 'select', options: [{ value: 'silver', label: 'gümüş' }, { value: 'gold', label: 'altın' }, { value: 'holo', label: 'hologram' }, { value: 'pink', label: 'pembe' }] },
+    { key: 'brush', label: 'Parmak boyu', kind: 'number', min: 10, max: 120 },
+    { key: 'label', label: '“kazı beni” yazsın', kind: 'bool' },
   ],
   defaults: { foil: 'silver', brush: 44, label: true },
   attach({ rt, h, params }) {
@@ -528,7 +528,7 @@ registerBehavior({
       ctx.font = `${Math.round(Math.min(W / 7, H / 3))}px Caveat, cursive`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('scratch me ✦', W / 2, H / 2);
+      ctx.fillText('kazı beni ✦', W / 2, H / 2);
     }
     h.anim.appendChild(cv);
     const brush = num(params.brush, 44) / 2;
@@ -580,10 +580,10 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'sound',
-  label: 'Voice memo / music',
+  label: 'Ses notu / müzik',
   icon: '♪',
-  description: 'Tap to play an audio clip you recorded or imported. It wiggles while playing.',
-  params: [{ key: 'assetId', label: 'Audio', kind: 'audio' }],
+  description: 'Kaydettiğin ya da içe aktardığın sesi çalmak için dokun. Çalarken kıpırdar.',
+  params: [{ key: 'assetId', label: 'Ses', kind: 'audio' }],
   defaults: { assetId: '' },
   attach({ rt, h, params }) {
     let audio: HTMLAudioElement | null = null;
@@ -621,10 +621,10 @@ registerBehavior({
 // ---------------------------------------------------------------------------
 registerBehavior({
   type: 'shaker',
-  label: 'Shaker / gravity',
+  label: 'Çalkalama / yerçekimi',
   icon: '◎',
-  description: 'Slides and rolls with gravity as you tilt the tablet, inside a small range — like shaker-card confetti.',
-  params: [{ key: 'range', label: 'Range', kind: 'number', min: 10, max: 400 }],
+  description: 'Tableti eğdikçe küçük bir alanda kayar ve yuvarlanır; shaker kart konfetisi gibi.',
+  params: [{ key: 'range', label: 'Alan', kind: 'number', min: 10, max: 400 }],
   defaults: { range: 80 },
   attach({ rt, h, params }) {
     const r = num(params.range, 80);

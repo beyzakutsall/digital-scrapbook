@@ -39,8 +39,8 @@ function doc(code: string, state: unknown, playing: boolean, w: number, h: numbe
 
 registerModule({
   id: 'magicbox',
-  name: 'Magic box',
-  description: 'Any little interaction — paste code from Claude or pick one from a pack.',
+  name: 'Sihirli kutu',
+  description: 'Her türlü küçük etkileşim: Claude’un kodunu yapıştır ya da paketten seç.',
   icon: '🪄',
   defaultSize: [600, 500],
   defaultConfig: { title: 'Magic box', code: '<div style="display:grid;place-items:center;height:100%;font:600 28px system-ui;color:#7c2d12">🪄 paste code in the box settings</div>', state: {} },

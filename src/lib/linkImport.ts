@@ -65,7 +65,7 @@ export async function importFromLink(link: string, folder = 'Pinterest'): Promis
       imageUrl = page.url;
     } else {
       const found = findImageInHtml(page.text, page.url);
-      if (!found.image) throw new Error('No image found at that link.');
+      if (!found.image) throw new Error('Bu bağlantıda resim bulunamadı.');
       imageUrl = found.image;
       if (found.title) name = found.title.replace(/\s*\|\s*Pinterest.*$/i, '').slice(0, 60);
     }
@@ -81,7 +81,7 @@ export async function importFromLink(link: string, folder = 'Pinterest'): Promis
       if (blob.size > 0) break;
     } catch { /* try next */ }
   }
-  if (!blob) throw new Error('Could not download that image.');
+  if (!blob) throw new Error('Resim indirilemedi.');
   const meta = await importImage(blob, name, 'local', folder);
   bumpAssets();
   return meta;

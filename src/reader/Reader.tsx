@@ -40,7 +40,7 @@ export function Reader() {
     i < 0
       ? <CoverView cover={journal.cover} w={journal.pageW} h={journal.pageH} width={W} />
       : i > last
-        ? <div className="book-end" style={{ width: W, height: H }}>The end ♡</div>
+        ? <div className="book-end" style={{ width: W, height: H }}>Son ♡</div>
         : (
           <div style={{ width: W, height: H, overflow: 'hidden' }}>
             <div style={{ transform: `scale(${k})`, transformOrigin: '0 0' }}>
@@ -116,12 +116,12 @@ export function Reader() {
           </div>
         )}
       </div>
-      <button className="reader-nav prev" disabled={pos <= -1} onClick={() => go(-1)} aria-label="Previous page"><Icon name="back" size={28} /></button>
-      <button className="reader-nav next" disabled={pos >= last} onClick={() => go(1)} aria-label="Next page">
+      <button className="reader-nav prev" disabled={pos <= -1} onClick={() => go(-1)} aria-label="Önceki sayfa"><Icon name="back" size={28} /></button>
+      <button className="reader-nav next" disabled={pos >= last} onClick={() => go(1)} aria-label="Sonraki sayfa">
         <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" size={28} /></span>
       </button>
-      <button className={`night-btn ${nightPick ? 'on' : ''}`} onClick={() => setNight(!(nightPick ?? false))} aria-label="Lights off">{nightPick ? '☀︎' : '☾'}</button>
-      <div className="reader-pos">{pos < 0 ? 'Cover' : `${pos + 1} / ${last + 1}`}</div>
+      <button className={`night-btn ${nightPick ? 'on' : ''}`} onClick={() => setNight(!(nightPick ?? false))} aria-label="Işıkları kapat">{nightPick ? '☀︎' : '☾'}</button>
+      <div className="reader-pos">{pos < 0 ? 'Kapak' : `${pos + 1} / ${last + 1}`}</div>
     </div>
   );
 }

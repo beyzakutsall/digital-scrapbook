@@ -60,7 +60,7 @@ export async function exportBackup(onProgress?: (msg: string) => void): Promise<
 export async function importBackup(file: Blob, onProgress?: (msg: string) => void): Promise<string> {
   const zip = await JSZip.loadAsync(file);
   const manifest = JSON.parse((await zip.file('manifest.json')?.async('string')) ?? '{}');
-  if (manifest.format !== FORMAT) throw new Error('This file is not a scrapbook backup.');
+  if (manifest.format !== FORMAT) throw new Error('Bu dosya bir scrapbook yedeği değil.');
 
   const incomingAssets: AssetMeta[] = JSON.parse((await zip.file('assets.json')?.async('string')) ?? '[]');
   let n = 0;

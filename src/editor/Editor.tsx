@@ -18,14 +18,14 @@ import type { Blade } from '../lib/scissors';
 import { tr } from '../i18n/tr';
 
 const RAIL: { panel: Panel; icon: string; label: string }[] = [
-  { panel: 'shapes', icon: 'plus', label: 'Add' },
-  { panel: 'assets', icon: 'sparkle', label: 'Stickers' },
-  { panel: 'paper', icon: 'paper', label: 'Paper' },
-  { panel: 'layers', icon: 'layers', label: 'Layers' },
-  { panel: 'palettes', icon: 'palette', label: 'Colours' },
-  { panel: 'pages', icon: 'pages', label: 'Pages' },
-  { panel: 'cover', icon: 'cover', label: 'Cover' },
-  { panel: 'popups', icon: 'popup', label: 'Pop-ups' },
+  { panel: 'shapes', icon: 'plus', label: 'Ekle' },
+  { panel: 'assets', icon: 'sparkle', label: 'Sticker' },
+  { panel: 'paper', icon: 'paper', label: 'Kağıt' },
+  { panel: 'layers', icon: 'layers', label: 'Katmanlar' },
+  { panel: 'palettes', icon: 'palette', label: 'Renkler' },
+  { panel: 'pages', icon: 'pages', label: 'Sayfalar' },
+  { panel: 'cover', icon: 'cover', label: 'Kapak' },
+  { panel: 'popups', icon: 'popup', label: 'Pop-up' },
 ];
 
 function PathEditBar() {
@@ -41,11 +41,11 @@ function PathEditBar() {
   };
   return (
     <div className="selection-bar path-bar">
-      <span className="path-info">Path: {pe.points.length} point{pe.points.length === 1 ? '' : 's'} — tap along the route</span>
+      <span className="path-info">Yol: {pe.points.length} nokta · yol boyunca dokun</span>
       <button className="btn subtle" disabled={pe.points.length < 2}
-        onClick={() => useStore.setState({ pathEdit: { ...pe, points: pe.points.slice(0, -1) } })}>Undo point</button>
-      <button className="btn subtle" onClick={() => useStore.setState({ pathEdit: null, panel: 'inspector' })}>Cancel</button>
-      <button className="btn primary" disabled={pe.points.length < 2} onClick={done}>Done</button>
+        onClick={() => useStore.setState({ pathEdit: { ...pe, points: pe.points.slice(0, -1) } })}>Son noktayı sil</button>
+      <button className="btn subtle" onClick={() => useStore.setState({ pathEdit: null, panel: 'inspector' })}>Vazgeç</button>
+      <button className="btn primary" disabled={pe.points.length < 2} onClick={done}>Bitti</button>
     </div>
   );
 }
@@ -87,20 +87,20 @@ function SelectionBar() {
   const l = selection.length === 1 ? s.findLayer(selection[0]) : null;
   return (
     <div className="selection-bar">
-      <button className="icon-btn" title="Edit" onClick={() => useStore.setState({ panel: 'inspector' })}><Icon name="sliders" /></button>
-      <button className="icon-btn" title="Duplicate" onClick={() => s.duplicateSelection()}><Icon name="copy" /></button>
+      <button className="icon-btn" title="Düzenle" onClick={() => useStore.setState({ panel: 'inspector' })}><Icon name="sliders" /></button>
+      <button className="icon-btn" title="Çoğalt" onClick={() => s.duplicateSelection()}><Icon name="copy" /></button>
       {l && (
         <>
-          <button className="icon-btn" title="Bring forward" onClick={() => s.reorder(l.id, 'up')}><Icon name="up" /></button>
-          <button className="icon-btn" title="Send backward" onClick={() => s.reorder(l.id, 'down')}><Icon name="down" /></button>
-          <button className="icon-btn" title={l.locked ? 'Unlock' : 'Lock'} onClick={() => s.updateLayer(l.id, { locked: !l.locked })}>
+          <button className="icon-btn" title="Öne getir" onClick={() => s.reorder(l.id, 'up')}><Icon name="up" /></button>
+          <button className="icon-btn" title="Arkaya gönder" onClick={() => s.reorder(l.id, 'down')}><Icon name="down" /></button>
+          <button className="icon-btn" title={l.locked ? 'Kilidi aç' : 'Kilitle'} onClick={() => s.updateLayer(l.id, { locked: !l.locked })}>
             <Icon name={l.locked ? 'lock' : 'unlock'} />
           </button>
-          {l.kind === 'group' && <button className="icon-btn" title="Ungroup" onClick={() => s.ungroup(l.id)}><Icon name="ungroup" /></button>}
+          {l.kind === 'group' && <button className="icon-btn" title="Grubu çöz" onClick={() => s.ungroup(l.id)}><Icon name="ungroup" /></button>}
         </>
       )}
-      {selection.length > 1 && <button className="icon-btn" title="Group" onClick={() => s.groupSelection()}><Icon name="group" /></button>}
-      <button className="icon-btn danger" title="Delete" onClick={() => s.deleteSelection()}><Icon name="trash" /></button>
+      {selection.length > 1 && <button className="icon-btn" title="Grupla" onClick={() => s.groupSelection()}><Icon name="group" /></button>}
+      <button className="icon-btn danger" title="Sil" onClick={() => s.deleteSelection()}><Icon name="trash" /></button>
     </div>
   );
 }
@@ -151,34 +151,34 @@ export function Editor() {
   return (
     <div className={`editor mode-${mode}`}>
       <header className="topbar">
-        <button className="icon-btn" onClick={() => { void s.flushSave(); useStore.setState({ screen: 'overview', selection: [], panel: 'none' }); }} aria-label="All pages"><Icon name="back" /></button>
+        <button className="icon-btn" onClick={() => { void s.flushSave(); useStore.setState({ screen: 'overview', selection: [], panel: 'none' }); }} aria-label="Tüm sayfalar"><Icon name="back" /></button>
         <div className="title-block">
           <strong>{journal.title}</strong>
-          <small>{mode === 'edit' ? `Page ${pageIndex + 1} of ${journal.pages.length}` : 'Reading'} · {saving ? 'saving…' : 'saved'}</small>
+          <small>{mode === 'edit' ? `Sayfa ${pageIndex + 1} / ${journal.pages.length}` : 'Okuma'} · {saving ? 'kaydediliyor…' : 'kaydedildi'}</small>
         </div>
         <span className="spacer" />
         {mode === 'edit' && (
           <>
-            <button className="icon-btn" disabled={pageIndex === 0} onClick={() => s.setPage(pageIndex - 1)} aria-label="Previous page"><Icon name="back" /></button>
-            <button className="icon-btn" disabled={pageIndex >= journal.pages.length - 1} onClick={() => s.setPage(pageIndex + 1)} aria-label="Next page">
+            <button className="icon-btn" disabled={pageIndex === 0} onClick={() => s.setPage(pageIndex - 1)} aria-label="Önceki sayfa"><Icon name="back" /></button>
+            <button className="icon-btn" disabled={pageIndex >= journal.pages.length - 1} onClick={() => s.setPage(pageIndex + 1)} aria-label="Sonraki sayfa">
               <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" /></span>
             </button>
             <span className="divider" />
-            <button className="icon-btn" disabled={!canUndo} onClick={() => s.undo()} aria-label="Undo"><Icon name="undo" /></button>
-            <button className="icon-btn" disabled={!canRedo} onClick={() => s.redo()} aria-label="Redo"><Icon name="redo" /></button>
+            <button className="icon-btn" disabled={!canUndo} onClick={() => s.undo()} aria-label="Geri al"><Icon name="undo" /></button>
+            <button className="icon-btn" disabled={!canRedo} onClick={() => s.redo()} aria-label="Yinele"><Icon name="redo" /></button>
             <span className="divider" />
-            <button className={`icon-btn ${tool === 'eyedropper' ? 'on' : ''}`} onClick={() => tool === 'eyedropper' ? s.setTool('select') : s.startEyedrop(null)} aria-label="Eyedropper">
+            <button className={`icon-btn ${tool === 'eyedropper' ? 'on' : ''}`} onClick={() => tool === 'eyedropper' ? s.setTool('select') : s.startEyedrop(null)} aria-label="Renk damlalığı">
               <Icon name="dropper" />
             </button>
             <button
               className={`icon-btn ${stylusOnly ? 'on' : ''}`}
-              title="Pen mode: fingers only pan & zoom, the pen edits"
-              onClick={() => { s.updateSettings({ stylusOnly: !stylusOnly }); s.notify(stylusOnly ? 'Fingers can edit again' : 'Pen mode: fingers only pan & zoom'); }}
+              title="Kalem modu: parmaklar yalnızca kaydırır ve yakınlaştırır, düzenleme kalemle"
+              onClick={() => { s.updateSettings({ stylusOnly: !stylusOnly }); s.notify(stylusOnly ? 'Parmaklar yine düzenleyebilir' : 'Kalem modu: parmaklar yalnızca kaydırır ve yakınlaştırır'); }}
             ><Icon name="pen" /></button>
           </>
         )}
         <button className="btn primary" onClick={() => s.setMode(mode === 'edit' ? 'play' : 'edit')}>
-          <Icon name={mode === 'edit' ? 'book' : 'edit'} size={18} /> {mode === 'edit' ? 'Read' : 'Edit'}
+          <Icon name={mode === 'edit' ? 'book' : 'edit'} size={18} /> {mode === 'edit' ? 'Oku' : 'Düzenle'}
         </button>
       </header>
 
@@ -193,18 +193,18 @@ export function Editor() {
             <span className="divider-h" />
             <button className={`rail-btn ${tool === 'draw' || tool === 'erase' ? 'on' : ''}`}
               onClick={() => { if (tool === 'draw' || tool === 'erase') s.setTool('select'); else { s.select([]); s.setTool('draw'); } }}>
-              <Icon name="brush" /><small>Draw</small>
+              <Icon name="brush" /><small>Çiz</small>
             </button>
             <button className={`rail-btn ${tool === 'tape' ? 'on' : ''}`}
-              onClick={() => { if (tool === 'tape') s.setTool('select'); else { s.select([]); s.setTool('tape'); s.notify('Pull a strip of tape across the page'); } }}>
-              <Icon name="tape" /><small>Tape</small>
+              onClick={() => { if (tool === 'tape') s.setTool('select'); else { s.select([]); s.setTool('tape'); s.notify('Sayfanın üstünden bir şerit bant çek'); } }}>
+              <Icon name="tape" /><small>Bant</small>
             </button>
             <button className={`rail-btn ${tool === 'text' ? 'on' : ''}`}
-              onClick={() => { if (tool === 'text') s.setTool('select'); else { s.select([]); s.setTool('text'); s.notify('Tap the page where the words should go'); } }}>
-              <Icon name="font" /><small>Text</small>
+              onClick={() => { if (tool === 'text') s.setTool('select'); else { s.select([]); s.setTool('text'); s.notify('Yazının gideceği yere dokun'); } }}>
+              <Icon name="font" /><small>Yazı</small>
             </button>
-            <button className={`rail-btn ${panel === 'import' ? 'on' : ''}`} onClick={() => s.setPanel('import')}><Icon name="image" /><small>Photos</small></button>
-            <button className="rail-btn" onClick={() => void pasteFromClipboard()}><Icon name="copy" /><small>Paste</small></button>
+            <button className={`rail-btn ${panel === 'import' ? 'on' : ''}`} onClick={() => s.setPanel('import')}><Icon name="image" /><small>Fotoğraf</small></button>
+            <button className="rail-btn" onClick={() => void pasteFromClipboard()}><Icon name="copy" /><small>Yapıştır</small></button>
           </nav>
           <div className="canvas-wrap">
             <EditorCanvas />

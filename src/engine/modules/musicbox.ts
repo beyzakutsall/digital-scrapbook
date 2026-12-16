@@ -8,8 +8,8 @@ const MELODY = [0, 0, 7, 7, 9, 9, 7, -1, 5, 5, 4, 4, 2, 2, 0, -1, 7, 7, 5, 5, 4,
 
 registerModule({
   id: 'musicbox',
-  name: 'Music box',
-  description: 'Turn the crank (or tap) to play a tiny tune while the dancer spins.',
+  name: 'Müzik kutusu',
+  description: 'Kolu çevir (ya da dokun): balerin dönerken minik bir ezgi çalar.',
   icon: '🎶',
   defaultSize: [560, 520],
   defaultConfig: { wood: '#9c5a3c', lining: '#f2b8c6' },

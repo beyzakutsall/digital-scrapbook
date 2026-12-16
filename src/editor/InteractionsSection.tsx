@@ -32,20 +32,20 @@ function Recorder({ onDone }: { onDone: (assetId: string) => void }) {
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
         const id = uid();
-        await assetsRepo.put({ id, name: `Voice memo ${new Date().toLocaleString()}`, mime: blob.type, kind: 'audio', createdAt: Date.now() }, blob);
+        await assetsRepo.put({ id, name: `Ses notu ${new Date().toLocaleString('tr-TR')}`, mime: blob.type, kind: 'audio', createdAt: Date.now() }, blob);
         bumpAssets();
         onDone(id);
       };
       mr.start();
       setRec(mr);
     } catch {
-      useStore.getState().notify('Microphone not available — allow it in Android settings');
+      useStore.getState().notify('Mikrofon kullanılamıyor: Android ayarlarından izin ver');
     }
   };
   return rec ? (
-    <button className="btn primary" onClick={() => { rec.stop(); setRec(null); }}>■ Stop recording</button>
+    <button className="btn primary" onClick={() => { rec.stop(); setRec(null); }}>■ Kaydı durdur</button>
   ) : (
-    <button className="btn" onClick={() => void start()}>● Record voice memo</button>
+    <button className="btn" onClick={() => void start()}>● Ses notu kaydet</button>
   );
 }
 
@@ -89,7 +89,7 @@ function ParamField({ layer, spec, p }: { layer: Layer; spec: BehaviorSpec; p: P
       return (
         <label className="field">
           <span className="field-label">{p.label}</span>
-          <input list={listId} value={String(value ?? '')} placeholder="e.g. tree" onChange={(e) => set(e.target.value.trim(), false)}
+          <input list={listId} value={String(value ?? '')} placeholder="ör. ağaç" onChange={(e) => set(e.target.value.trim(), false)}
             onFocus={() => useStore.getState().checkpoint()} />
           <datalist id={listId}>{channelsOnPage().map((c) => <option key={c} value={c} />)}</datalist>
         </label>
@@ -113,9 +113,9 @@ function ParamField({ layer, spec, p }: { layer: Layer; spec: BehaviorSpec; p: P
                 pathEdit: { layerId: layer.id, behaviorId: spec.id, points: [[layer.t.x, layer.t.y]] },
                 panel: 'none',
               });
-              useStore.getState().notify('Tap points along the route, then Done');
-            }}>✎ Draw path</button>
-            {pts.length > 0 && <button className="btn subtle" onClick={() => set([])}>Clear</button>}
+              useStore.getState().notify('Yol boyunca noktalara dokun, sonra Bitti');
+            }}>✎ Yol çiz</button>
+            {pts.length > 0 && <button className="btn subtle" onClick={() => set([])}>Temizle</button>}
           </div>
         </div>
       );
@@ -132,7 +132,7 @@ function ParamField({ layer, spec, p }: { layer: Layer; spec: BehaviorSpec; p: P
               const id = uid();
               await assetsRepo.put({ id, name: f.name, mime: f.type || 'audio/mpeg', kind: 'audio', createdAt: Date.now() }, f);
               set(id);
-            }}>Import music</button>
+            }}>Müzik içe aktar</button>
           </div>
         </div>
       );
@@ -147,8 +147,8 @@ export function InteractionsSection({ layer }: { layer: Layer }) {
   const list = layer.behaviors ?? [];
   const s = useStore.getState();
   return (
-    <Section title="Interactive">
-      {list.length === 0 && <p className="hint">Make this layer do something in reading mode.</p>}
+    <Section title="Etkileşim">
+      {list.length === 0 && <p className="hint">Bu katman okuma modunda bir şey yapsın.</p>}
       {list.map((b) => {
         const def = getBehavior(b.type);
         if (!def) return null;
@@ -158,7 +158,7 @@ export function InteractionsSection({ layer }: { layer: Layer }) {
               <span className="beh-icon">{def.icon}</span>
               <strong>{def.label}</strong>
               <span className="spacer" />
-              <button className="icon-btn tiny" title="Remove" onClick={() => s.updateLayer(layer.id, (l) => {
+              <button className="icon-btn tiny" title="Kaldır" onClick={() => s.updateLayer(layer.id, (l) => {
                 l.behaviors = (l.behaviors ?? []).filter((x) => x.id !== b.id);
               })}><Icon name="trash" size={16} /></button>
             </div>
@@ -169,7 +169,7 @@ export function InteractionsSection({ layer }: { layer: Layer }) {
       })}
       <div className="row gap">
         <select value={adding} onChange={(e) => setAdding(e.target.value)}>
-          <option value="">+ Add interaction…</option>
+          <option value="">+ Etkileşim ekle…</option>
           {listBehaviors().map((d) => <option key={d.type} value={d.type}>{d.icon} {d.label}</option>)}
         </select>
         <button className="btn" disabled={!adding} onClick={() => {
@@ -178,10 +178,10 @@ export function InteractionsSection({ layer }: { layer: Layer }) {
             l.behaviors = [...(l.behaviors ?? []), { id: uid(), type: adding, params: structuredClone(def.defaults) }];
           });
           setAdding('');
-        }}>Add</button>
+        }}>Ekle</button>
       </div>
       {list.length > 0 && (
-        <button className="btn subtle" onClick={() => s.setMode('play')}><Icon name="play" size={16} /> Try it in reading mode</button>
+        <button className="btn subtle" onClick={() => s.setMode('play')}><Icon name="play" size={16} /> Okuma modunda dene</button>
       )}
     </Section>
   );

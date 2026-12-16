@@ -21,7 +21,7 @@ const b64url = (b: ArrayBuffer | Uint8Array) =>
 
 function proxy() {
   const p = useStore.getState().settings.canvaProxy.trim().replace(/\/+$/, '');
-  if (!p) throw new Error('Set the Canva helper address first (Settings → Canva).');
+  if (!p) throw new Error('Önce Canva yardımcı adresini gir (Fotoğraf → Canva).');
   return p;
 }
 
@@ -62,7 +62,7 @@ function store(r: { access_token: string; refresh_token: string; expires_in: num
 
 async function access(): Promise<string> {
   const t = tokens();
-  if (!t) throw new Error('Sign in to Canva first');
+  if (!t) throw new Error('Önce Canva’ya giriş yap');
   if (Date.now() < t.expires) return t.access;
   const r = await http<{ access_token: string; refresh_token: string; expires_in: number }>('POST', `${proxy()}/api/token`, { refresh_token: t.refresh });
   store(r);
@@ -114,7 +114,7 @@ export async function exportDesign(id: string): Promise<string[]> {
     await new Promise((r) => setTimeout(r, i < 5 ? 800 : 1600));
     const j = await http<{ job: { status: string; urls?: string[]; error?: { message?: string } } }>('GET', `${API}/exports/${start.job.id}`, undefined, token);
     if (j.job.status === 'success') return j.job.urls ?? [];
-    if (j.job.status === 'failed') throw new Error(j.job.error?.message ?? 'Canva export failed');
+    if (j.job.status === 'failed') throw new Error(j.job.error?.message ?? 'Canva dışa aktarımı başarısız');
   }
-  throw new Error('Canva export took too long');
+  throw new Error('Canva dışa aktarımı çok uzun sürdü');
 }

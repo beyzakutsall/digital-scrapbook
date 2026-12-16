@@ -13,9 +13,9 @@ export function UpdateBanner() {
   if (st.kind !== 'ready') return null;
   return (
     <div className="update-pill">
-      <span>✨ New version ready</span>
-      <button onClick={() => void applyNow()}>Restart</button>
-      <button className="x" onClick={() => setHidden(true)} aria-label="Later">×</button>
+      <span>✨ Yeni sürüm hazır</span>
+      <button onClick={() => void applyNow()}>Yeniden başlat</button>
+      <button className="x" onClick={() => setHidden(true)} aria-label="Sonra">×</button>
     </div>
   );
 }

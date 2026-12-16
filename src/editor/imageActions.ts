@@ -48,8 +48,8 @@ export async function pasteFromClipboard() {
         return;
       }
     }
-    s.notify('No image on the clipboard');
+    s.notify('Panoda resim yok');
   } catch {
-    s.notify('Clipboard access was blocked — try long-press → Paste');
+    s.notify('Pano erişimi engellendi: uzun bas → Yapıştır dene');
   }
 }

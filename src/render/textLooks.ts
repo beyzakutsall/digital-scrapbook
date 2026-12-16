@@ -5,19 +5,19 @@ import type { CSSProperties } from 'react';
 import type { TextLayer, TextLook } from '../model/types';
 
 export const LOOKS: { look: TextLook; label: string; preset: Partial<TextLayer> }[] = [
-  { look: 'plain', label: 'Plain', preset: { look: 'plain', background: undefined } },
-  { look: 'label', label: 'Label maker', preset: { look: 'label', background: '#c0392b', color: '#ffffff', font: 'Courier Prime', weight: 700, letterSpacing: 4 } },
-  { look: 'typewriter', label: 'Typewriter strip', preset: { look: 'typewriter', background: '#fbf7ec', color: '#2b2b2b', font: 'Special Elite', weight: 400 } },
-  { look: 'ransom', label: 'Cut-out letters', preset: { look: 'ransom', color: '#1d1d1d', weight: 400 } },
-  { look: 'stamp', label: 'Rubber stamp', preset: { look: 'stamp', color: '#b4321f', font: 'Bebas Neue', background: undefined, letterSpacing: 3 } },
-  { look: 'neon', label: 'Neon sign', preset: { look: 'neon', color: '#ff4fa3', font: 'Pacifico', background: undefined } },
-  { look: 'chalk', label: 'Chalk', preset: { look: 'chalk', color: '#f4f1ea', font: 'Gloria Hallelujah', background: '#2f3b35' } },
+  { look: 'plain', label: 'Sade', preset: { look: 'plain', background: undefined } },
+  { look: 'label', label: 'Etiket makinesi', preset: { look: 'label', background: '#c0392b', color: '#ffffff', font: 'Courier Prime', weight: 700, letterSpacing: 4 } },
+  { look: 'typewriter', label: 'Daktilo şeridi', preset: { look: 'typewriter', background: '#fbf7ec', color: '#2b2b2b', font: 'Special Elite', weight: 400 } },
+  { look: 'ransom', label: 'Kesik harfler', preset: { look: 'ransom', color: '#1d1d1d', weight: 400 } },
+  { look: 'stamp', label: 'Kauçuk damga', preset: { look: 'stamp', color: '#b4321f', font: 'Bebas Neue', background: undefined, letterSpacing: 3 } },
+  { look: 'neon', label: 'Neon tabela', preset: { look: 'neon', color: '#ff4fa3', font: 'Pacifico', background: undefined } },
+  { look: 'chalk', label: 'Tebeşir', preset: { look: 'chalk', color: '#f4f1ea', font: 'Gloria Hallelujah', background: '#2f3b35' } },
   { look: 'sticker', label: 'Sticker', preset: { look: 'sticker', color: '#e2508c', font: 'DynaPuff', weight: 700, background: undefined } },
-  { look: 'highlight', label: 'Highlighted', preset: { look: 'highlight', color: '#2b2b2b', background: '#ffe066' } },
-  { look: 'washi', label: 'Washi tape', preset: { look: 'washi', color: '#3b2f2f', background: '#f7c6d4', font: 'Patrick Hand' } },
-  { look: 'glitter', label: 'Glitter', preset: { look: 'glitter', color: '#c9a24a', font: 'Abril Fatface', background: undefined } },
-  { look: 'retro', label: 'Retro shadow', preset: { look: 'retro', color: '#f6e7b0', font: 'Shrikhand', background: '#e2508c' } },
-  { look: 'rainbow', label: 'Rainbow', preset: { look: 'rainbow', font: 'Bungee', background: undefined } },
+  { look: 'highlight', label: 'Fosforlu', preset: { look: 'highlight', color: '#2b2b2b', background: '#ffe066' } },
+  { look: 'washi', label: 'Washi bant', preset: { look: 'washi', color: '#3b2f2f', background: '#f7c6d4', font: 'Patrick Hand' } },
+  { look: 'glitter', label: 'Simli', preset: { look: 'glitter', color: '#c9a24a', font: 'Abril Fatface', background: undefined } },
+  { look: 'retro', label: 'Retro gölge', preset: { look: 'retro', color: '#f6e7b0', font: 'Shrikhand', background: '#e2508c' } },
+  { look: 'rainbow', label: 'Gökkuşağı', preset: { look: 'rainbow', font: 'Bungee', background: undefined } },
 ];
 
 const GRUNGE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3.4 0 0 0 -0.9'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;

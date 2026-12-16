@@ -10,10 +10,10 @@ import { Icon } from '../ui/Icon';
 import { haptic } from '../fx/haptics';
 
 const RAINBOWS: { mode: RainbowMode; label: string }[] = [
-  { mode: 'length', label: 'Rainbow' },
-  { mode: 'bands', label: 'Ribbon' },
-  { mode: 'palette', label: 'Palette' },
-  { mode: 'live', label: 'Shimmer' },
+  { mode: 'length', label: 'Gökkuşağı' },
+  { mode: 'bands', label: 'Şerit' },
+  { mode: 'palette', label: 'Palet' },
+  { mode: 'live', label: 'Işıltı' },
 ];
 
 function samplePts(w: number, h: number) {
@@ -82,7 +82,7 @@ export function PenTray() {
         <div className="ink-colours">
           <button
             className={`ink-swatch rainbow ${pen.rainbow ? 'on' : ''}`}
-            title="Rainbow: the colour changes as you write (tap again for other kinds)"
+            title="Gökkuşağı: yazdıkça renk değişir (diğer türler için yine dokun)"
             onClick={() => (pen.rainbow ? nextRainbow() : set({ rainbow: 'length' }))}
           />
           {pen.rainbow && <span className="rainbow-kind">{RAINBOWS.find((r) => r.mode === pen.rainbow)?.label}</span>}
@@ -90,21 +90,21 @@ export function PenTray() {
             <button key={c} className={`ink-swatch ${!pen.rainbow && pen.color === c ? 'on' : ''}`} style={{ background: c }}
               onClick={() => set({ color: c, rainbow: null })} aria-label={c} />
           ))}
-          <label className="ink-swatch custom" title="Any colour">
+          <label className="ink-swatch custom" title="Herhangi bir renk">
             <input type="color" value={pen.color} onChange={(e) => set({ color: e.target.value, rainbow: null })} />
           </label>
         </div>
         <label className="pen-slider">
-          <span>Width</span>
+          <span>Kalınlık</span>
           <input type="range" min={d.min} max={d.max} step={0.5} value={pen.size} onChange={(e) => set({ size: Number(e.target.value) })} />
         </label>
         <label className="pen-slider">
-          <span>Ink</span>
+          <span>Mürekkep</span>
           <input type="range" min={0.1} max={1} step={0.01} value={pen.opacity} onChange={(e) => set({ opacity: Number(e.target.value) })} />
         </label>
-        <button className={`icon-btn ${tool === 'erase' ? 'on' : ''}`} title="Eraser (or hold the S Pen button)"
+        <button className={`icon-btn ${tool === 'erase' ? 'on' : ''}`} title="Silgi (ya da S Pen düğmesini basılı tut)"
           onClick={() => s.setTool(tool === 'erase' ? 'draw' : 'erase')}><Icon name="eraser" /></button>
-        <button className="btn primary" onClick={() => s.setTool('select')}>Done</button>
+        <button className="btn primary" onClick={() => s.setTool('select')}>Bitti</button>
       </div>
     </div>
   );

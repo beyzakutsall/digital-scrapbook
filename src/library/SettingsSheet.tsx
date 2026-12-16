@@ -15,34 +15,36 @@ function UpdatesSection() {
   }, []);
   const s = useStore.getState();
   return (
-    <Section title="Updates">
+    <Section title="Güncellemeler">
       <p className="hint">
-        App build <b>#{currentBuild() || 'dev'}</b> · installed APK <b>{native}</b>. New versions arrive over the internet — no APK needed.
+        Uygulama sürümü <b>#{currentBuild() || 'dev'}</b> · kurulu APK <b>{native}</b>. Yeni sürümler internetten gelir, APK gerekmez.
       </p>
-      {st.kind === 'checking' && <p className="muted">Checking…</p>}
-      {st.kind === 'current' && <p className="muted">You have the newest version.</p>}
-      {st.kind === 'downloading' && <p className="muted">Downloading #{st.manifest.build}… {st.pct}%</p>}
+      {st.kind === 'checking' && <p className="muted">Bakılıyor…</p>}
+      {st.kind === 'current' && <p className="muted">En yeni sürüm sende.</p>}
+      {st.kind === 'downloading' && <p className="muted">#{st.manifest.build} indiriliyor… %{st.pct}</p>}
       {st.kind === 'ready' && (
         <div className="update-ready">
-          <div><b>Version #{st.manifest.build} is ready.</b><br /><small>{st.manifest.notes}</small></div>
-          <button className="btn primary" onClick={() => void applyNow()}>Restart now</button>
+          <div><b>#{st.manifest.build} sürümü hazır.</b><br /><small>{st.manifest.notes}</small></div>
+          <button className="btn primary" onClick={() => void applyNow()}>Şimdi yeniden başlat</button>
         </div>
       )}
       {st.kind === 'needs-apk' && (
-        <p className="warn">Version #{st.manifest.build} needs a newer APK. Download it from the GitHub “latest” release and install it over this one.</p>
+        <p className="warn">#{st.manifest.build} sürümü daha yeni bir APK istiyor. GitHub’daki “latest” sürümünden indirip bunun üstüne kur.</p>
       )}
-      {st.kind === 'error' && <p className="warn">Couldn’t check: {st.message}</p>}
+      {st.kind === 'error' && <p className="warn">Bakılamadı: {st.message}</p>}
       <div className="row gap wrap">
-        <button className="btn" onClick={() => void checkForUpdate(true)}>Check now</button>
-        <button className="btn subtle" onClick={() => { if (confirm('Go back to the version inside the APK?')) void resetToApk(); }}>Use APK version</button>
+        <button className="btn" onClick={() => void checkForUpdate(true)}>Şimdi bak</button>
+        <button className="btn subtle" onClick={() => { if (confirm('APK içindeki sürüme dönülsün mü?')) void resetToApk(); }}>APK sürümünü kullan</button>
       </div>
       <label className="field check">
         <input type="checkbox" checked={autoUpdate} onChange={(e) => s.updateSettings({ autoUpdate: e.target.checked })} />
-        <span>Download updates automatically</span>
+        <span>Güncellemeleri otomatik indir</span>
       </label>
     </Section>
   );
 }
+
+const SFX_TR = { snip: 'makas', tear: 'yırtık', tape: 'bant', page: 'sayfa', stamp: 'damga', sparkle: 'ışıltı' } as const;
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const settings = useStore((s) => s.settings);
@@ -50,45 +52,45 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
-        <Sheet title="Settings" onClose={onClose}>
-          <Section title="Sound">
+        <Sheet title="Ayarlar" onClose={onClose}>
+          <Section title="Ses">
             <label className="field check">
               <input type="checkbox" checked={settings.sound} onChange={(e) => {
                 s.updateSettings({ sound: e.target.checked });
                 if (e.target.checked) setTimeout(() => play('snip'), 50);
               }} />
-              <span>Sound effects (scissors, paper, tape, page turns)</span>
+              <span>Ses efektleri (makas, kağıt, bant, sayfa çevirme)</span>
             </label>
             {settings.sound && (
               <>
-                <Slider label="Volume" value={settings.soundVolume} min={0} max={1} step={0.05}
+                <Slider label="Ses düzeyi" value={settings.soundVolume} min={0} max={1} step={0.05}
                   format={(v) => `${Math.round(v * 100)}%`}
                   onChange={(v) => s.updateSettings({ soundVolume: v })} />
                 <div className="row gap wrap">
-                  {(['snip', 'tear', 'tape', 'page', 'stamp', 'sparkle'] as const).map((x) => (
-                    <button key={x} className="chip" onClick={() => play(x)}>{x}</button>
+                  {(Object.keys(SFX_TR) as (keyof typeof SFX_TR)[]).map((x) => (
+                    <button key={x} className="chip" onClick={() => play(x)}>{SFX_TR[x]}</button>
                   ))}
                 </div>
               </>
             )}
           </Section>
-          <Section title="Touch">
+          <Section title="Dokunma">
             <label className="field check">
               <input type="checkbox" checked={settings.haptics} onChange={(e) => {
                 s.updateSettings({ haptics: e.target.checked });
                 if (e.target.checked) haptic('medium');
               }} />
-              <span>Vibration feedback</span>
+              <span>Titreşimli geri bildirim</span>
             </label>
             <label className="field check">
               <input type="checkbox" checked={settings.stylusOnly} onChange={(e) => s.updateSettings({ stylusOnly: e.target.checked })} />
-              <span>Pen mode: S Pen edits and draws, fingers only move and zoom</span>
+              <span>Kalem modu: S Pen düzenler ve çizer, parmaklar yalnızca kaydırır ve yakınlaştırır</span>
             </label>
           </Section>
-          <Section title="Performance">
+          <Section title="Performans">
             <Segmented
               value={settings.quality}
-              options={[{ value: 'high', label: 'Best looking' }, { value: 'balanced', label: 'Balanced' }, { value: 'battery', label: 'Save battery' }]}
+              options={[{ value: 'high', label: 'En güzel' }, { value: 'balanced', label: 'Dengeli' }, { value: 'battery', label: 'Pil tasarrufu' }]}
               onChange={(v) => s.updateSettings({ quality: v })}
             />
           </Section>
