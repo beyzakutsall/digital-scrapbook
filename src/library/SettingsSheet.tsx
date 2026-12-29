@@ -98,6 +98,19 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               <span>Geliştirici sayacı: okurken kare hızı ve doku belleği</span>
             </label>
           </Section>
+          <Section title="Pinterest">
+            <span className="field-label">Gelen pinler</span>
+            <Segmented
+              value={settings.pinStickers}
+              options={[{ value: 'off', label: 'Olduğu gibi' }, { value: 'cut', label: 'Arka planı sil' }, { value: 'sticker', label: 'Sticker kenarı da' }]}
+              onChange={(v) => s.updateSettings({ pinStickers: v })}
+            />
+            <label className="field check">
+              <input type="checkbox" checked={settings.pinSplit} onChange={(e) => s.updateSettings({ pinSplit: e.target.checked })} />
+              <span>Çok parçalı pinleri (eleman sayfaları) tek tek stickerlara ayır</span>
+            </label>
+            <p className="hint">Paylaş → Scrapbook ile ya da bağlantıyla gelen pin envantere olduğu gibi girer; stickerlar Stickerlar klasörüne eklenir. Her şey tablette kalır.</p>
+          </Section>
           <Section title="3D modeller">
             <label className="field">
               <span>Poly Pizza API anahtarı</span>

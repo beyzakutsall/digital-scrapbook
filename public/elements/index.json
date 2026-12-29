@@ -1,0 +1,910 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "assetId": "el-wax-red",
+   "file": "wax-red.webp",
+   "name": "Mühür (kırmızı)",
+   "folder": "Stickers",
+   "tags": [
+    "mühür",
+    "zarf",
+    "gerçekçi"
+   ],
+   "w": 641,
+   "h": 652
+  },
+  {
+   "assetId": "el-wax-gold",
+   "file": "wax-gold.webp",
+   "name": "Mühür (altın)",
+   "folder": "Stickers",
+   "tags": [
+    "mühür",
+    "gerçekçi"
+   ],
+   "w": 658,
+   "h": 641
+  },
+  {
+   "assetId": "el-button-wood",
+   "file": "button-wood.webp",
+   "name": "Ahşap düğme",
+   "folder": "Stickers",
+   "tags": [
+    "düğme",
+    "gerçekçi"
+   ],
+   "w": 805,
+   "h": 814
+  },
+  {
+   "assetId": "el-button-pearl",
+   "file": "button-pearl.webp",
+   "name": "Sedef düğme",
+   "folder": "Stickers",
+   "tags": [
+    "düğme",
+    "gerçekçi"
+   ],
+   "w": 805,
+   "h": 814
+  },
+  {
+   "assetId": "el-button-red",
+   "file": "button-red.webp",
+   "name": "Kırmızı düğme",
+   "folder": "Stickers",
+   "tags": [
+    "düğme",
+    "gerçekçi"
+   ],
+   "w": 805,
+   "h": 814
+  },
+  {
+   "assetId": "el-clip-silver",
+   "file": "clip-silver.webp",
+   "name": "Ataş (gümüş)",
+   "folder": "Stickers",
+   "tags": [
+    "ataş",
+    "tutturucu",
+    "gerçekçi"
+   ],
+   "w": 257,
+   "h": 850
+  },
+  {
+   "assetId": "el-clip-gold",
+   "file": "clip-gold.webp",
+   "name": "Ataş (altın)",
+   "folder": "Stickers",
+   "tags": [
+    "ataş",
+    "tutturucu",
+    "gerçekçi"
+   ],
+   "w": 257,
+   "h": 850
+  },
+  {
+   "assetId": "el-ticket-red",
+   "file": "ticket-red.webp",
+   "name": "Bilet (kırmızı)",
+   "folder": "Frames",
+   "tags": [
+    "bilet",
+    "gerçekçi"
+   ],
+   "w": 842,
+   "h": 374
+  },
+  {
+   "assetId": "el-ticket-cream",
+   "file": "ticket-cream.webp",
+   "name": "Bilet (krem)",
+   "folder": "Frames",
+   "tags": [
+    "bilet",
+    "gerçekçi"
+   ],
+   "w": 842,
+   "h": 374
+  },
+  {
+   "assetId": "el-tag-kraft",
+   "file": "tag-kraft.webp",
+   "name": "Kraft etiket",
+   "folder": "Frames",
+   "tags": [
+    "etiket",
+    "ip",
+    "gerçekçi"
+   ],
+   "w": 346,
+   "h": 848
+  },
+  {
+   "assetId": "el-shell-scallop",
+   "file": "shell-scallop.webp",
+   "name": "Deniz kabuğu",
+   "folder": "Stickers",
+   "tags": [
+    "deniz",
+    "kabuk",
+    "gerçekçi"
+   ],
+   "w": 739,
+   "h": 538
+  },
+  {
+   "assetId": "el-heart-puffy",
+   "file": "heart-puffy.webp",
+   "name": "Parlak kalp",
+   "folder": "Stickers",
+   "tags": [
+    "kalp",
+    "gerçekçi"
+   ],
+   "w": 682,
+   "h": 674
+  },
+  {
+   "assetId": "el-pressed-daisy",
+   "file": "pressed-daisy.webp",
+   "name": "Kurutulmuş papatya",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "kurutulmuş",
+    "gerçekçi"
+   ],
+   "w": 672,
+   "h": 681
+  },
+  {
+   "assetId": "el-pressed-fern",
+   "file": "pressed-fern.webp",
+   "name": "Kurutulmuş eğrelti",
+   "folder": "Stickers",
+   "tags": [
+    "yaprak",
+    "kurutulmuş",
+    "gerçekçi"
+   ],
+   "w": 223,
+   "h": 736
+  },
+  {
+   "assetId": "el-pressed-lavender",
+   "file": "pressed-lavender.webp",
+   "name": "Kurutulmuş lavanta",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "kurutulmuş",
+    "gerçekçi"
+   ],
+   "w": 246,
+   "h": 759
+  },
+  {
+   "assetId": "el-rose-pink",
+   "file": "rose-pink.webp",
+   "name": "Kağıt gül (pembe)",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "gül",
+    "gerçekçi"
+   ],
+   "w": 679,
+   "h": 714
+  },
+  {
+   "assetId": "el-rose-cream",
+   "file": "rose-cream.webp",
+   "name": "Kağıt gül (krem)",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "gül",
+    "gerçekçi"
+   ],
+   "w": 699,
+   "h": 718
+  },
+  {
+   "assetId": "el-heart-felt",
+   "file": "heart-felt.webp",
+   "name": "Keçe kalp",
+   "folder": "Stickers",
+   "tags": [
+    "kalp",
+    "keçe",
+    "gerçekçi"
+   ],
+   "w": 802,
+   "h": 751
+  },
+  {
+   "assetId": "el-starfish",
+   "file": "starfish.webp",
+   "name": "Deniz yıldızı",
+   "folder": "Stickers",
+   "tags": [
+    "deniz",
+    "gerçekçi"
+   ],
+   "w": 694,
+   "h": 668
+  },
+  {
+   "assetId": "el-binder-clip",
+   "file": "binder-clip.webp",
+   "name": "Kıskaç",
+   "folder": "Stickers",
+   "tags": [
+    "tutturucu",
+    "gerçekçi"
+   ],
+   "w": 712,
+   "h": 560
+  },
+  {
+   "assetId": "el-pin-red",
+   "file": "pin-red.webp",
+   "name": "Raptiye (kırmızı)",
+   "folder": "Stickers",
+   "tags": [
+    "tutturucu",
+    "raptiye",
+    "gerçekçi"
+   ],
+   "w": 495,
+   "h": 523
+  },
+  {
+   "assetId": "el-pin-cream",
+   "file": "pin-cream.webp",
+   "name": "Raptiye (krem)",
+   "folder": "Stickers",
+   "tags": [
+    "tutturucu",
+    "raptiye",
+    "gerçekçi"
+   ],
+   "w": 495,
+   "h": 523
+  },
+  {
+   "assetId": "el-safety-pin",
+   "file": "safety-pin.webp",
+   "name": "Çengelli iğne",
+   "folder": "Stickers",
+   "tags": [
+    "tutturucu",
+    "gerçekçi"
+   ],
+   "w": 832,
+   "h": 150
+  },
+  {
+   "assetId": "el-safety-pin-gold",
+   "file": "safety-pin-gold.webp",
+   "name": "Çengelli iğne (altın)",
+   "folder": "Stickers",
+   "tags": [
+    "tutturucu",
+    "gerçekçi"
+   ],
+   "w": 832,
+   "h": 150
+  },
+  {
+   "assetId": "el-brad",
+   "file": "brad.webp",
+   "name": "Çıtçıt (altın)",
+   "folder": "Stickers",
+   "tags": [
+    "tutturucu",
+    "gerçekçi"
+   ],
+   "w": 735,
+   "h": 737
+  },
+  {
+   "assetId": "el-staple",
+   "file": "staple.webp",
+   "name": "Zımba teli",
+   "folder": "Stickers",
+   "tags": [
+    "tutturucu",
+    "gerçekçi"
+   ],
+   "w": 809,
+   "h": 88
+  },
+  {
+   "assetId": "el-washi-gingham",
+   "file": "washi-gingham.webp",
+   "name": "Washi (pötikare)",
+   "folder": "Washi",
+   "tags": [
+    "bant",
+    "gerçekçi"
+   ],
+   "w": 832,
+   "h": 149
+  },
+  {
+   "assetId": "el-washi-dots",
+   "file": "washi-dots.webp",
+   "name": "Washi (puantiye)",
+   "folder": "Washi",
+   "tags": [
+    "bant",
+    "gerçekçi"
+   ],
+   "w": 832,
+   "h": 149
+  },
+  {
+   "assetId": "el-washi-floral",
+   "file": "washi-floral.webp",
+   "name": "Washi (çiçekli)",
+   "folder": "Washi",
+   "tags": [
+    "bant",
+    "gerçekçi"
+   ],
+   "w": 832,
+   "h": 149
+  },
+  {
+   "assetId": "el-washi-grid",
+   "file": "washi-grid.webp",
+   "name": "Washi (kareli kraft)",
+   "folder": "Washi",
+   "tags": [
+    "bant",
+    "gerçekçi"
+   ],
+   "w": 831,
+   "h": 149
+  },
+  {
+   "assetId": "el-polaroid",
+   "file": "polaroid.webp",
+   "name": "Polaroid çerçeve",
+   "folder": "Frames",
+   "tags": [
+    "çerçeve",
+    "polaroid",
+    "gerçekçi"
+   ],
+   "w": 718,
+   "h": 852
+  },
+  {
+   "assetId": "el-envelope-kraft",
+   "file": "envelope-kraft.webp",
+   "name": "Zarf (kraft)",
+   "folder": "Frames",
+   "tags": [
+    "zarf",
+    "gerçekçi"
+   ],
+   "w": 838,
+   "h": 567
+  },
+  {
+   "assetId": "el-envelope-pink",
+   "file": "envelope-pink.webp",
+   "name": "Zarf (pembe)",
+   "folder": "Frames",
+   "tags": [
+    "zarf",
+    "gerçekçi"
+   ],
+   "w": 838,
+   "h": 567
+  },
+  {
+   "assetId": "el-sticky-yellow",
+   "file": "sticky-yellow.webp",
+   "name": "Yapışkan not",
+   "folder": "Frames",
+   "tags": [
+    "not",
+    "gerçekçi"
+   ],
+   "w": 791,
+   "h": 798
+  },
+  {
+   "assetId": "el-notebook-page",
+   "file": "notebook-page.webp",
+   "name": "Defter yaprağı",
+   "folder": "Frames",
+   "tags": [
+    "not",
+    "kağıt",
+    "gerçekçi"
+   ],
+   "w": 651,
+   "h": 844
+  },
+  {
+   "assetId": "el-label-cream",
+   "file": "label-cream.webp",
+   "name": "Etiket (krem)",
+   "folder": "Frames",
+   "tags": [
+    "etiket",
+    "gerçekçi"
+   ],
+   "w": 842,
+   "h": 440
+  },
+  {
+   "assetId": "el-label-blue",
+   "file": "label-blue.webp",
+   "name": "Etiket (mavi)",
+   "folder": "Frames",
+   "tags": [
+    "etiket",
+    "gerçekçi"
+   ],
+   "w": 842,
+   "h": 440
+  },
+  {
+   "assetId": "el-doily",
+   "file": "doily.webp",
+   "name": "Dantel",
+   "folder": "Frames",
+   "tags": [
+    "dantel",
+    "gerçekçi"
+   ],
+   "w": 808,
+   "h": 808
+  },
+  {
+   "assetId": "el-flower-pink",
+   "file": "flower-pink.webp",
+   "name": "Kağıt çiçek (pembe)",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "gerçekçi"
+   ],
+   "w": 729,
+   "h": 743
+  },
+  {
+   "assetId": "el-flower-peach",
+   "file": "flower-peach.webp",
+   "name": "Kağıt çiçek (şeftali)",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "gerçekçi"
+   ],
+   "w": 659,
+   "h": 738
+  },
+  {
+   "assetId": "el-flower-lilac",
+   "file": "flower-lilac.webp",
+   "name": "Kağıt çiçek (lila)",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "gerçekçi"
+   ],
+   "w": 732,
+   "h": 745
+  },
+  {
+   "assetId": "el-flower-white",
+   "file": "flower-white.webp",
+   "name": "Kağıt çiçek (beyaz)",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "gerçekçi"
+   ],
+   "w": 708,
+   "h": 742
+  },
+  {
+   "assetId": "el-peony",
+   "file": "peony.webp",
+   "name": "Kağıt şakayık",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "gerçekçi"
+   ],
+   "w": 671,
+   "h": 716
+  },
+  {
+   "assetId": "el-tag-kraft-h",
+   "file": "tag-kraft-h.webp",
+   "name": "Kraft etiket (yatay)",
+   "folder": "Frames",
+   "tags": [
+    "etiket",
+    "ip",
+    "gerçekçi"
+   ],
+   "w": 848,
+   "h": 346
+  },
+  {
+   "assetId": "el-film-strip",
+   "file": "film-strip.webp",
+   "name": "Film şeridi",
+   "folder": "Frames",
+   "tags": [
+    "film",
+    "gerçekçi"
+   ],
+   "w": 844,
+   "h": 255
+  },
+  {
+   "assetId": "el-bouquet-wrap",
+   "file": "bouquet-wrap.webp",
+   "name": "Buket ambalajı",
+   "folder": "Stickers",
+   "tags": [
+    "buket",
+    "kraft",
+    "gerçekçi"
+   ],
+   "w": 742,
+   "h": 757
+  },
+  {
+   "assetId": "el-paper-leaves",
+   "file": "paper-leaves.webp",
+   "name": "Kağıt yapraklar",
+   "folder": "Stickers",
+   "tags": [
+    "yaprak",
+    "gerçekçi"
+   ],
+   "w": 792,
+   "h": 564
+  },
+  {
+   "assetId": "el-pressed-pink",
+   "file": "pressed-pink.webp",
+   "name": "Kurutulmuş çiçek (pembe)",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "kurutulmuş",
+    "gerçekçi"
+   ],
+   "w": 321,
+   "h": 728
+  },
+  {
+   "assetId": "el-pressed-blue",
+   "file": "pressed-blue.webp",
+   "name": "Kurutulmuş çiçek (mavi)",
+   "folder": "Stickers",
+   "tags": [
+    "çiçek",
+    "kurutulmuş",
+    "gerçekçi"
+   ],
+   "w": 326,
+   "h": 726
+  }
+ ],
+ "replace": [
+  {
+   "assetId": "sc-heart",
+   "file": "sc/heart.webp",
+   "name": "Heart sticker",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 200,
+   "h": 180
+  },
+  {
+   "assetId": "sc-shell",
+   "file": "sc/shell.webp",
+   "name": "Shell",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 200,
+   "h": 180
+  },
+  {
+   "assetId": "sc-starfish",
+   "file": "sc/starfish.webp",
+   "name": "Starfish",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 200,
+   "h": 200
+  },
+  {
+   "assetId": "sc-tag",
+   "file": "sc/tag.webp",
+   "name": "Gift tag",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 300,
+   "h": 170
+  },
+  {
+   "assetId": "sc-fpink",
+   "file": "sc/fpink.webp",
+   "name": "Pink flower",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 260,
+   "h": 260
+  },
+  {
+   "assetId": "sc-fpeach",
+   "file": "sc/fpeach.webp",
+   "name": "Peach flower",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 230,
+   "h": 230
+  },
+  {
+   "assetId": "sc-flilac",
+   "file": "sc/flilac.webp",
+   "name": "Lilac flower",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 210,
+   "h": 210
+  },
+  {
+   "assetId": "sc-fwhite",
+   "file": "sc/fwhite.webp",
+   "name": "White flower",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 180,
+   "h": 180
+  },
+  {
+   "assetId": "sc-rose",
+   "file": "sc/rose.webp",
+   "name": "Garden rose",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 320,
+   "h": 320
+  },
+  {
+   "assetId": "sc-roseCream",
+   "file": "sc/roseCream.webp",
+   "name": "Cream rose",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 320,
+   "h": 320
+  },
+  {
+   "assetId": "sc-peony",
+   "file": "sc/peony.webp",
+   "name": "Peony",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 320,
+   "h": 320
+  },
+  {
+   "assetId": "sc-daisy",
+   "file": "sc/daisy.webp",
+   "name": "Daisy",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 260,
+   "h": 260
+  },
+  {
+   "assetId": "sc-lavender",
+   "file": "sc/lavender.webp",
+   "name": "Lavender",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 120,
+   "h": 440
+  },
+  {
+   "assetId": "sc-wrap",
+   "file": "sc/wrap.webp",
+   "name": "Kraft bouquet wrap",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 520,
+   "h": 560
+  },
+  {
+   "assetId": "sc-leaves",
+   "file": "sc/leaves.webp",
+   "name": "Bouquet leaves",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 700,
+   "h": 640
+  },
+  {
+   "assetId": "sc-pressedPink",
+   "file": "sc/pressedPink.webp",
+   "name": "Pressed flower",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 220,
+   "h": 300
+  },
+  {
+   "assetId": "sc-pressedBlue",
+   "file": "sc/pressedBlue.webp",
+   "name": "Pressed flower (blue)",
+   "folder": "Stickers",
+   "tags": [
+    "showcase"
+   ],
+   "w": 220,
+   "h": 300
+  }
+ ],
+ "fx": [
+  {
+   "assetId": "fx-staple",
+   "file": "fx/staple.webp",
+   "name": "Zımba teli",
+   "folder": "Stickers",
+   "tags": [
+    "fastener"
+   ],
+   "w": 220,
+   "h": 44
+  },
+  {
+   "assetId": "fx-clip",
+   "file": "fx/clip.webp",
+   "name": "Ataş",
+   "folder": "Stickers",
+   "tags": [
+    "fastener"
+   ],
+   "w": 110,
+   "h": 300
+  },
+  {
+   "assetId": "fx-clipGold",
+   "file": "fx/clipGold.webp",
+   "name": "Altın ataş",
+   "folder": "Stickers",
+   "tags": [
+    "fastener"
+   ],
+   "w": 110,
+   "h": 300
+  },
+  {
+   "assetId": "fx-brad",
+   "file": "fx/brad.webp",
+   "name": "Raptiye düğme",
+   "folder": "Stickers",
+   "tags": [
+    "fastener"
+   ],
+   "w": 90,
+   "h": 90
+  },
+  {
+   "assetId": "fx-pin",
+   "file": "fx/pin.webp",
+   "name": "Toplu iğne",
+   "folder": "Stickers",
+   "tags": [
+    "fastener"
+   ],
+   "w": 100,
+   "h": 120
+  },
+  {
+   "assetId": "fx-binder",
+   "file": "fx/binder.webp",
+   "name": "Kıskaç",
+   "folder": "Stickers",
+   "tags": [
+    "fastener"
+   ],
+   "w": 200,
+   "h": 190
+  },
+  {
+   "assetId": "fx-safety",
+   "file": "fx/safety.webp",
+   "name": "Çengelli iğne",
+   "folder": "Stickers",
+   "tags": [
+    "fastener"
+   ],
+   "w": 300,
+   "h": 80
+  }
+ ],
+ "fasteners": [
+  {
+   "key": "staple",
+   "back": false
+  },
+  {
+   "key": "clip",
+   "back": true
+  },
+  {
+   "key": "clipGold",
+   "back": true
+  },
+  {
+   "key": "brad",
+   "back": false
+  },
+  {
+   "key": "pin",
+   "back": false
+  },
+  {
+   "key": "binder",
+   "back": false
+  },
+  {
+   "key": "safety",
+   "back": false
+  }
+ ]
+}

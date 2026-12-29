@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Runtime } from '../engine';
 import type { Page, PaperSpec } from '../model/types';
-import { paperTileUrl } from '../lib/paper';
+import { PAPER_TILE, paperTileUrl } from '../lib/paper';
 import { tornRectPath } from '../lib/geometry';
 import { FastenerBack, LayerView, type RenderEnv } from './LayerView';
 import type { Layer } from '../model/types';
@@ -29,7 +29,7 @@ export function PaperView({ paper, w, h, children }: { paper: PaperSpec; w: numb
       : null;
   const style: CSSProperties = {
     position: 'absolute', inset: 0, backgroundColor: paper.color,
-    backgroundImage: url ? `url(${url})` : undefined, backgroundSize: '512px 512px',
+    backgroundImage: url ? `url(${url})` : undefined, backgroundSize: `${PAPER_TILE}px ${PAPER_TILE}px`,
     clipPath: edge ? `url(#edge-${id})` : undefined, overflow: 'hidden',
   };
   return (

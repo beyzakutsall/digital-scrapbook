@@ -113,6 +113,9 @@ export interface Settings {
   lastFont: string;          // the font new text boxes start with
   devStats: boolean;         // frame time + texture memory counter while reading
   polyPizzaKey: string;      // the user's own Poly Pizza API key (3D model search)
+  pinStickers: 'off' | 'cut' | 'sticker';  // pins that arrive become stickers (cut out, optionally with a white edge)
+  pinSplit: boolean;         // a pin full of elements is split into one sticker per piece
+  elementsVersion: number;   // version of the built-in realistic element pack copied into the inventory
 }
 
 export interface PenSettings {
@@ -131,6 +134,9 @@ export const DEFAULT_SETTINGS: Settings = {
   lastFont: 'Caveat',
   devStats: false,
   polyPizzaKey: '',
+  pinStickers: 'cut',
+  pinSplit: true,
+  elementsVersion: 0,
 };
 
 export const settingsRepo = {

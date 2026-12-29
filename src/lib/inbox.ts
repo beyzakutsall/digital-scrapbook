@@ -9,6 +9,7 @@ import { importImage } from './assets';
 import { bumpAssets } from './assetOps';
 import { assetsRepo } from '../storage/repo';
 import { importFromLink } from './linkImport';
+import { stickersFromPin } from './pinSticker';
 
 const MIME: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml',
@@ -51,7 +52,9 @@ export async function collectInbox() {
         try {
           const nice = f.replace(/^[a-z]+~/, '').replace(/^\d+_\d+_/, '');
           const folder = folderFor(f);
-          await importImage(new Blob([blob], { type: mimeOf(f) }), nice, folder === 'Canva' ? 'canva' : 'local', folder);
+          const m = await importImage(new Blob([blob], { type: mimeOf(f) }), nice, folder === 'Canva' ? 'canva' : 'local', folder);
+          if (folder === 'Pinterest') await stickersFromPin(m, useStore.getState().settings, (msg) => useStore.setState({ busy: msg }));
+          useStore.setState({ busy: null });
           n++;
         } catch { /* unreadable format (e.g. HEIC on older WebViews) */ }
       }

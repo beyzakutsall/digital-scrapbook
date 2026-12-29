@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../state/store';
+import { pinToStickers } from '../lib/pinSticker';
 import type { AssetMeta, Palette } from '../model/types';
 import { assetsRepo } from '../storage/repo';
 import { assetUrl, importImage, pickFiles, useAssetUrl } from '../lib/assets';
@@ -62,6 +63,13 @@ function AssetDetail({ a, folders, onClose }: { a: AssetMeta; folders: string[];
           const r = await stickerize(meta, { ...DEFAULT_STICKER, border, shadow });
           if (r) s.notify('Sticker, Stickerlar klasörüne kaydedildi');
         }}>Kesik kenarlı sticker yap</button>
+        <button className="btn" onClick={async () => {
+          useStore.setState({ busy: 'Parçalar ayrılıyor…' });
+          try {
+            const made = await pinToStickers(meta, { split: true, edge: border > 0 }, (m) => useStore.setState({ busy: m }));
+            s.notify(made.length > 1 ? `${made.length} sticker çıktı (Stickerlar klasöründe)` : 'Sticker hazır (Stickerlar klasöründe)');
+          } catch (e) { s.notify(`Olmadı: ${(e as Error).message}`); } finally { useStore.setState({ busy: null }); }
+        }}>✂︎ Parçalara ayır (eleman sayfası → stickerlar)</button>
         <button className="btn subtle" onClick={async () => {
           const u = await assetUrl(meta.id);
           if (!u) return;

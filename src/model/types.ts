@@ -241,7 +241,8 @@ export type Layer = ImageLayer | TextLayer | ShapeLayer | GroupLayer | ModuleLay
 export type LayerKind = Layer['kind'];
 
 export type PaperTexture =
-  | 'plain' | 'kraft' | 'watercolor' | 'dotgrid' | 'grid' | 'lined' | 'vintage' | 'linen' | 'cardstock';
+  | 'plain' | 'kraft' | 'watercolor' | 'dotgrid' | 'grid' | 'lined' | 'vintage' | 'linen' | 'cardstock'
+  | 'script' | 'gingham' | 'stripes' | 'crumpled' | 'cork';
 
 export interface PaperSpec {
   texture: PaperTexture;

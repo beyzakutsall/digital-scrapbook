@@ -2,6 +2,8 @@
 // any web page with an og:image, or a direct image URL. On the tablet requests go
 // through Capacitor's native HTTP, so websites' CORS rules don't get in the way.
 
+import { useStore } from '../state/store';
+import { stickersFromPin } from './pinSticker';
 import { CapacitorHttp } from '@capacitor/core';
 import { isNative, base64ToBlob } from '../storage/backend';
 import { importImage } from './assets';
@@ -84,5 +86,10 @@ export async function importFromLink(link: string, folder = 'Pinterest'): Promis
   if (!blob) throw new Error('Resim indirilemedi.');
   const meta = await importImage(blob, name, 'local', folder);
   bumpAssets();
+  if (folder === 'Pinterest') {
+    const st = useStore.getState();
+    const made = await stickersFromPin(meta, st.settings, (m) => useStore.setState({ busy: m }));
+    if (made.length) st.notify(made.length > 1 ? `Pinden ${made.length} sticker çıktı (Stickerlar klasöründe)` : 'Pin sticker oldu (Stickerlar klasöründe)');
+  }
   return meta;
 }

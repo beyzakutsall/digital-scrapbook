@@ -211,6 +211,17 @@ export const useStore = create<State & Actions>((set, get) => {
           console.error('showcase', e);
         }
       }
+      // the realistic element pack (and the redrawn Showcase pictures) into the inventory
+      try {
+        const { syncElementPack } = await import('../lib/elementPack');
+        const v = await syncElementPack(get().settings.elementsVersion ?? 0);
+        if (v != null) {
+          get().updateSettings({ elementsVersion: v });
+          set((st) => ({ assetsVersion: st.assetsVersion + 1 }));
+        }
+      } catch (e) {
+        console.warn('element pack', e);
+      }
       })();
       return bootPromise;
     },

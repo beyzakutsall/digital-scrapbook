@@ -95,9 +95,25 @@ export const FASTENERS: Record<string, FastenerDef & { svg: string }> = Object.f
 );
 
 /** Inline SVG markup for one part of a fastener (for drawing it straight into the page). */
+/** Fasteners photographed for the app (public/elements/fx): which have a back leg. */
+const REAL: Record<string, { back: boolean }> = {
+  staple: { back: false }, clip: { back: true }, clipGold: { back: true }, brad: { back: false },
+  pin: { back: false }, binder: { back: false }, safety: { back: false },
+};
+
+const realImg = (key: string, part: 'back' | 'front') =>
+  `<img src="elements/fx/${key}-${part}.webp" alt="" draggable="false" style="position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none">`;
+
 export function fastenerMarkup(key: string, part: 'back' | 'front' | 'both'): string | null {
   const f = FASTENERS[key];
   if (!f) return null;
+  const real = REAL[key];
+  if (real) {
+    const body = part === 'front' ? realImg(key, 'front')
+      : part === 'back' ? (real.back ? realImg(key, 'back') : '')
+        : (real.back ? realImg(key, 'back') : '') + realImg(key, 'front');
+    return body ? `<div style="position:relative;width:100%;height:100%">${body}</div>` : '';
+  }
   const body = part === 'back' ? f.back : part === 'front' ? f.front : f.back + f.front;
   if (!body) return '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${f.w} ${f.h}" preserveAspectRatio="none" style="display:block;overflow:visible"><defs>${f.defs}</defs>${body}</svg>`;

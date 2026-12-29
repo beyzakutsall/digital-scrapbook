@@ -18,6 +18,29 @@ export const naturalBlend = (l: Layer): BlendMode | undefined =>
   l.kind === 'shape' && l.shape === 'tape' && !isPale(l.fill) ? 'multiply' : undefined;
 
 /** Washi: translucent, so the paper's grain shows through; a few creases; two torn ends. */
+let fibreUrl: string | null = null;
+/** Mulberry-paper fibres for washi: pale strands and a few darker ones, tiling. */
+function washiFibres() {
+  if (fibreUrl) return fibreUrl;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  const r = rng(77);
+  for (let i = 0; i < 700; i++) {
+    let x = r() * 256, y = r() * 256, a = r() * Math.PI * 2;
+    g.strokeStyle = r() < 0.75 ? `rgba(255,255,255,${0.25 + r() * 0.35})` : `rgba(60,40,20,${0.08 + r() * 0.08})`;
+    g.lineWidth = 0.5 + r() * 0.9;
+    g.beginPath();
+    for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) g.moveTo(x + ox, y + oy);
+    g.moveTo(x, y);
+    for (let k = 0; k < 8; k++) { a += (r() - 0.5) * 0.7; x += Math.cos(a) * 4; y += Math.sin(a) * 4; g.lineTo(x, y); }
+    g.stroke();
+  }
+  for (let i = 0; i < 1800; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.18)' : 'rgba(80,60,40,.06)'; g.fillRect(r() * 256, r() * 256, 1, 1); }
+  fibreUrl = c.toDataURL('image/png');
+  return fibreUrl;
+}
+
 function TapeView({ l, pid, cid }: { l: ShapeLayer; pid: string; cid: string }) {
   const d = tapePathPx(l.seed, l.w, l.h);
   const r = rng(l.seed ^ 0x9e3779b9);
@@ -32,6 +55,9 @@ function TapeView({ l, pid, cid }: { l: ShapeLayer; pid: string; cid: string }) 
       <defs>
         {hasPattern && <Pattern id={pid} kind={l.pattern!} color={l.patternColor ?? 'rgba(255,255,255,.5)'} />}
         <clipPath id={cid}><path d={d} /></clipPath>
+        <pattern id={`${cid}-f`} width="256" height="256" patternUnits="userSpaceOnUse">
+          <image href={washiFibres()} width="256" height="256" />
+        </pattern>
         <linearGradient id={`${cid}-g`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fff" stopOpacity="0.22" />
           <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
@@ -41,6 +67,7 @@ function TapeView({ l, pid, cid }: { l: ShapeLayer; pid: string; cid: string }) 
       <path d={d} fill={l.fill} fillOpacity={isPale(l.fill) ? 0.72 : 0.88} />
       <g clipPath={`url(#${cid})`}>
         {hasPattern && <rect width={l.w} height={l.h} fill={`url(#${pid})`} />}
+        <rect width={l.w} height={l.h} fill={`url(#${cid}-f)`} />
         <rect width={l.w} height={l.h} fill={`url(#${cid}-g)`} />
         {creases.map((c, i) => (
           <path key={i} d={`M${c.x - c.skew},0 L${c.x + c.skew},${l.h}`} stroke={c.light ? '#fff' : '#000'} strokeOpacity={c.light ? 0.28 : 0.07} strokeWidth={c.wid} />

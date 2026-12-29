@@ -22,6 +22,14 @@ export async function assetUrl(id: string): Promise<string | null> {
   return p;
 }
 
+/** Drops a cached picture so the next use reads the (replaced) asset again. */
+export function forgetAssetUrl(id: string) {
+  const u = urlCache.get(id);
+  if (u) URL.revokeObjectURL(u);
+  urlCache.delete(id);
+  pending.delete(id);
+}
+
 export function useAssetUrl(id: string | undefined) {
   const [url, setUrl] = useState<string | null>(id ? urlCache.get(id) ?? null : null);
   useEffect(() => {

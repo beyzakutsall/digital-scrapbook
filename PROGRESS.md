@@ -108,3 +108,15 @@ Ideas taken from an open-source yearbook (“dokununca açılan çiçek”) and 
 | Pul zımbası (Ekle → Pul zımbası, or Inspector → “Pul zımbasına koy” on a photo): the photo slides into a craft punch; drag and pinch it in the window, choose square / portrait / landscape / round, paper border, thin frame, a value and a postmark with the date; press and the stamp drops onto the page with a perforated edge and a shadow (PNG kept in Stickers) | ✅ |
 | Fix: flaps and flip cards show the right side by hand (Chrome’s backface-visibility was unreliable on paper with filters) and no longer wipe the paper’s shadow while turning | ✅ |
 | Showcase book gets two spreads — “DOKUN” (the flower, tear strip, plane window) and “içindekiler” (the dial, crumpled note, postcard, swinging tag, a punched stamp); 4 new unit tests — 51 in all | ✅ |
+
+### Faz 5.6 — realistic elements, real-looking papers, pins into stickers
+
+| Milestone | Status |
+|---|---|
+| Element studio (`tools/elements`): each element is built in code (three.js: metal, wax, plastic, felt, paper with fibres and folds, twine, satin) and photographed straight from above with soft window light and its shadow; `pack.py` writes WebP files and an index into `public/elements` (49 elements, ~2 MB). All original, free to use | ✅ |
+| The pack: wax seals (red, gold), sewing buttons (wood, white, red), paper clips, binder clip, push pins, safety pins, brad, staple, paper roses and peony, five paper flowers, pressed daisy / flowers / fern / lavender, felt heart, puffy heart, seashell, starfish, tickets, kraft tags with twine, labels, envelopes, sticky note, notebook page, polaroid frame, lace doily, film strip, four washi strips, bouquet wrap with a satin bow, folded paper leaves | ✅ |
+| On start the pack goes into the inventory (Stickerlar · Washi · Çerçeveler, tag #gerçekçi) once per pack version; the Showcase's old drawings (bouquet flowers, wrap and leaves, roses, peony, daisy, lavender, pressed flowers, heart, shell, starfish, gift tag) are swapped for the new pictures with the same proportions, so every page using them changes in place | ✅ |
+| Fasteners on the page are photographed too, in two parts (a clip's back leg still goes under the paper it holds) | ✅ |
+| Papers redone: each texture is a lit relief (pulp, fibres, weave, tooth, creases) with its own tones and printing, 1024 px tiles; new: Eski mektup (old handwriting), Pötikare, Çizgili kumaş, Buruşuk, Mantar pano | ✅ |
+| Washi tape gets mulberry-paper fibres | ✅ |
+| Pins into stickers: a pin that arrives (share or link) has its background removed — a flood fill for plain backgrounds, the on-device model for photos, kept as is if already cut out — and a sheet of many elements is split into one sticker per piece (Stickerlar); optional white edge. Settings → Pinterest; any picture in the inventory: “Parçalara ayır” | ✅ |
