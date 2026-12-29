@@ -6,7 +6,7 @@ import type { BehaviorContext, BehaviorInstance, PointerInfo } from './runtime';
 import { Spline, Spring, clamp01, smoothstep, type Pt } from './physics';
 import { assetUrl } from '../lib/assets';
 
-export type ParamKind = 'number' | 'channel' | 'select' | 'bool' | 'path' | 'audio' | 'color' | 'image';
+export type ParamKind = 'number' | 'channel' | 'select' | 'bool' | 'path' | 'audio' | 'color' | 'image' | 'text';
 
 export interface ParamSpec {
   key: string;
@@ -251,11 +251,10 @@ registerBehavior({
     const sign = hinge === 'left' || hinge === 'top' ? 1 : -1;
     // Paper has two sides: hide the front when it faces away and show a plain back.
     const front = h.anim.firstElementChild as HTMLElement | null;
-    if (front) front.style.backfaceVisibility = 'hidden';
     const back = document.createElement('div');
     const flipAxis = hinge === 'left' || hinge === 'right' ? 'rotateY(180deg)' : 'rotateX(180deg)';
     Object.assign(back.style, {
-      position: 'absolute', inset: '0', borderRadius: '10px', backfaceVisibility: 'hidden', transform: flipAxis,
+      position: 'absolute', inset: '0', borderRadius: '10px', transform: flipAxis, visibility: 'hidden',
       background: str(params.backColor, '#f3e9d7'),
       boxShadow: 'inset 0 0 30px rgba(120,90,50,.25)',
     });
@@ -278,7 +277,7 @@ registerBehavior({
     Object.assign(edge.style, { position: 'absolute', background: `linear-gradient(${vertical ? '90deg' : '0deg'}, #d9ccb4, #f4ecdc, #cdbfa4)`, ...far });
     if (T > 0) h.anim.appendChild(edge);
     return {
-      destroy() { back.remove(); edge.remove(); if (front) front.style.backfaceVisibility = ''; },
+      destroy() { back.remove(); edge.remove(); if (front) front.style.visibility = ''; },
       interactive: true,
       down(p) {
         drag = { x: p.x, y: p.y, v0: s.target, moved: false };
@@ -305,8 +304,10 @@ registerBehavior({
         if (hinge === 'top') { st.origin = '50% 0%'; st.rx += a; }
         if (hinge === 'bottom') { st.origin = '50% 100%'; st.rx -= a; }
         // shade the paper directly (a filter on the animated node would flatten the 3D)
-        const shade = 1 - Math.sin((a * Math.PI) / 180) * 0.25;
-        if (front) front.style.filter = shade < 0.999 ? `brightness(${shade.toFixed(3)})` : '';
+        // which side faces us (set by hand too: backface-visibility is unreliable on filtered paper)
+        const facing = a < 90;
+        if (front) front.style.visibility = facing ? '' : 'hidden';
+        back.style.visibility = facing ? 'hidden' : 'visible';
         back.style.filter = `brightness(${(0.8 + 0.2 * (a / 180)).toFixed(3)})`;
         st.tz += Math.sin((a * Math.PI) / 180) * 30;
         ch?.set(s.value, true);
@@ -657,6 +658,195 @@ registerBehavior({
         h.state.tx += x.value;
         h.state.ty += y.value;
         h.state.rot += x.value * 0.8;
+      },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// FLIP: a two-sided card that turns over about its middle when tapped (a postcard).
+// ---------------------------------------------------------------------------
+registerBehavior({
+  type: 'flip',
+  label: 'Çevrilen kart',
+  icon: '⟲',
+  description: 'Dokununca ortasından döner ve arkasını gösterir; kartpostal gibi. Arkasına resim ya da birkaç satır yazabilirsin.',
+  params: [
+    { key: 'axis', label: 'Dönüş', kind: 'select', options: [{ value: 'y', label: 'sağa-sola' }, { value: 'x', label: 'yukarı-aşağı' }] },
+    { key: 'style', label: 'Arka yüz', kind: 'select', options: [{ value: 'postcard', label: 'kartpostal' }, { value: 'plain', label: 'düz kağıt' }] },
+    { key: 'backText', label: 'Arkadaki yazı', kind: 'text' },
+    { key: 'backColor', label: 'Arka yüzün rengi', kind: 'color' },
+    { key: 'backImage', label: 'Arkadaki resim', kind: 'image' },
+  ],
+  defaults: { axis: 'y', style: 'postcard', backText: 'sevgilerimle…', backColor: '#f6f1e7', backImage: '' },
+  attach({ h, params }) {
+    const axis = str(params.axis, 'y');
+    const s = new Spring(0, 90, 13);
+    const front = h.anim.firstElementChild as HTMLElement | null;
+    const back = document.createElement('div');
+    const turn = axis === 'x' ? 'rotateX(180deg)' : 'rotateY(180deg)';
+    Object.assign(back.style, {
+      position: 'absolute', inset: '0', borderRadius: '4px', transform: turn, overflow: 'hidden',
+      background: str(params.backColor, '#f6f1e7'), boxShadow: 'inset 0 0 0 1px rgba(80,60,40,.12), inset 0 0 24px rgba(120,90,50,.12)',
+      display: 'grid', gridTemplateColumns: '1fr', boxSizing: 'border-box', padding: '7%',
+    });
+    const W = h.layer.w, H = h.layer.h;
+    const text = str(params.backText, '');
+    const postcard = str(params.style, 'postcard') === 'postcard';
+    const note = document.createElement('div');
+    Object.assign(note.style, {
+      font: `600 ${Math.max(18, Math.round(Math.min(W, H) * 0.075))}px Caveat, cursive`, color: '#3b2f28', whiteSpace: 'pre-line',
+      lineHeight: '1.25', alignSelf: postcard ? 'center' : 'center', textAlign: postcard ? 'left' : 'center',
+      width: postcard ? '54%' : '100%',
+    });
+    note.textContent = text;
+    back.appendChild(note);
+    if (postcard) {
+      // a postcard back: a dividing line, lines for the address and a box for the stamp
+      const deco = document.createElement('div');
+      deco.innerHTML = `<svg viewBox="0 0 100 64" preserveAspectRatio="none" width="100%" height="100%" style="position:absolute;inset:0">
+        <line x1="58" y1="10" x2="58" y2="56" stroke="#8a7a6a" stroke-width=".35"/>
+        <g stroke="#8a7a6a" stroke-width=".3"><line x1="63" y1="34" x2="93" y2="34"/><line x1="63" y1="42" x2="93" y2="42"/><line x1="63" y1="50" x2="93" y2="50"/></g>
+        <rect x="80" y="7" width="13" height="16" fill="none" stroke="#a08f7e" stroke-width=".35" stroke-dasharray="1 .8"/></svg>`;
+      Object.assign(deco.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
+      back.appendChild(deco);
+    }
+    const img = str(params.backImage, '');
+    if (img) {
+      void assetUrl(img).then((u) => {
+        if (!u) return;
+        Object.assign(back.style, { backgroundImage: `url("${u}")`, backgroundSize: 'cover', backgroundPosition: 'center' });
+        note.style.textShadow = '0 1px 2px rgba(255,255,255,.8)';
+      });
+    }
+    back.style.visibility = 'hidden';
+    h.anim.appendChild(back);
+    let drag: { x: number; y: number; v0: number; moved: boolean } | null = null;
+    const size = (axis === 'x' ? H : W) * h.worldScale;
+    return {
+      destroy() { back.remove(); if (front) front.style.visibility = ''; },
+      interactive: true,
+      down(p) { drag = { x: p.x, y: p.y, v0: s.target, moved: false }; return true; },
+      move(p) {
+        if (!drag) return;
+        const d = axis === 'x' ? (drag.y - p.y) : (p.x - drag.x);
+        if (Math.abs(d) > 8) drag.moved = true;
+        if (drag.moved) { s.target = clamp01(drag.v0 + d / size); s.value = s.target; }
+      },
+      up() {
+        if (!drag) return;
+        s.target = drag.moved ? (s.target > 0.5 ? 1 : 0) : (s.target > 0.5 ? 0 : 1);
+        drag = null;
+      },
+      frame(dt) {
+        s.step(dt);
+        const a = s.value * 180;
+        const st = h.state;
+        st.origin = '50% 50%';
+        if (axis === 'x') st.rx += a; else st.ry += a;
+        const up = Math.sin((a * Math.PI) / 180);
+        st.tz += up * 60;
+        st.scale *= 1 + up * 0.04;
+        st.lift = Math.max(st.lift, up * 0.8);
+        // which side faces us (set by hand too: backface-visibility is unreliable on filtered paper)
+        const lit = Math.cos((a * Math.PI) / 180);
+        if (front) front.style.visibility = lit >= 0 ? '' : 'hidden';
+        back.style.visibility = lit >= 0 ? 'hidden' : 'visible';
+        back.style.filter = `brightness(${(0.8 + 0.2 * Math.max(0, -lit)).toFixed(3)})`;
+      },
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// SWING: something hanging from a pin (a badge on a lanyard, a locket, a frame on a
+// ribbon) that swings when touched, can be pushed about, and settles slowly.
+// ---------------------------------------------------------------------------
+registerBehavior({
+  type: 'swing',
+  label: 'Asılı salınım',
+  icon: '⚲',
+  description: 'Bir iğneye asılı gibi: dokununca sallanır, parmakla itip bırakabilirsin; yavaşça durulur. İstersen hafif bir esinti de olur.',
+  params: [
+    { key: 'pivot', label: 'Asıldığı yer', kind: 'select', options: [{ value: 'top', label: 'üst orta' }, { value: 'top-left', label: 'sol üst köşe' }, { value: 'top-right', label: 'sağ üst köşe' }] },
+    { key: 'breeze', label: 'Esinti', kind: 'number', min: 0, max: 8, step: 0.5 },
+    { key: 'bounce', label: 'Esnek ip (yaylanır)', kind: 'bool' },
+    { key: 'tilt', label: 'Tablet eğilince sarkar', kind: 'bool' },
+  ],
+  defaults: { pivot: 'top', breeze: 2, bounce: true, tilt: true },
+  attach({ rt, h, params }) {
+    const pivot = str(params.pivot, 'top');
+    const breeze = num(params.breeze, 2);
+    const bounce = bool(params.bounce, true);
+    const tilt = bool(params.tilt, true);
+    const len = h.layer.h * h.worldScale;
+    const w = 2 * Math.PI / (1.1 + len / 700);      // bigger things swing slower
+    const zeta = 0.09;
+    let a = 0, va = 0, dy = 0, vy = 0;
+    const ph = Math.random() * 10;
+    // where the pin is on the page
+    const pin = () => {
+      const lx = pivot === 'top-left' ? -h.layer.w / 2 : pivot === 'top-right' ? h.layer.w / 2 : 0;
+      const ly = -h.layer.h / 2;
+      const r = (h.worldRot * Math.PI) / 180;
+      return { x: h.cx + (lx * Math.cos(r) - ly * Math.sin(r)) * h.worldScale, y: h.cy + (lx * Math.sin(r) + ly * Math.cos(r)) * h.worldScale };
+    };
+    let drag: { ang: number; dist: number; a0: number; dy0: number; moved: boolean; t: number; last: number; lastDy: number } | null = null;
+    const ang = (p: PointerInfo) => { const q = pin(); return Math.atan2(p.x - q.x, p.y - q.y) * 180 / Math.PI; };
+    const dist = (p: PointerInfo) => { const q = pin(); return Math.hypot(p.x - q.x, p.y - q.y); };
+    const soft = (v: number, lim: number) => lim * Math.tanh(v / lim);
+    return {
+      interactive: true,
+      down(p) {
+        drag = { ang: ang(p), dist: dist(p), a0: a, dy0: dy, moved: false, t: rt.time, last: a, lastDy: dy };
+        va = 0; vy = 0;
+        return true;
+      },
+      move(p) {
+        if (!drag) return;
+        const na = soft(drag.a0 - (ang(p) - drag.ang), 40);
+        const nd = bounce ? soft(Math.max(0, dist(p) - drag.dist) + drag.dy0, 60) : 0;
+        if (Math.abs(na - drag.a0) > 1.5 || nd > 4) drag.moved = true;
+        const dt = Math.max(0.008, rt.time - drag.t);
+        va = (na - drag.last) / dt;
+        vy = (nd - drag.lastDy) / dt;
+        a = na; dy = nd;
+        drag.last = na; drag.lastDy = nd; drag.t = rt.time;
+      },
+      up(p) {
+        if (!drag) return;
+        if (!drag.moved) {
+          // a tap pushes it away from the finger
+          const q = pin();
+          va += (p.x < q.x + (h.cx - q.x) ? -1 : 1) * 70;
+          vy += 120;
+        } else {
+          va = Math.max(-260, Math.min(260, va));
+          vy = Math.max(-500, Math.min(500, vy));
+        }
+        drag = null;
+      },
+      frame(dt) {
+        if (!drag) {
+          const t = rt.time + ph;
+          const wind = breeze * (Math.sin(t * 1.1) + 0.45 * Math.sin(t * 2.7 + 1.3));
+          const lean = tilt ? -rt.tilt.x * 14 : 0;
+          const steps = 4, k = dt / steps;
+          for (let i = 0; i < steps; i++) {
+            va += (-w * w * (a - lean - wind) - 2 * zeta * w * va) * k;
+            a += va * k;
+            if (bounce) {
+              const w2 = 2 * Math.PI / 0.45;
+              vy += (-w2 * w2 * dy - 0.5 * w2 * vy) * k;
+              dy += vy * k;
+            } else dy = 0;
+          }
+        }
+        const st = h.state;
+        st.origin = pivot === 'top-left' ? '0% 0%' : pivot === 'top-right' ? '100% 0%' : '50% 0%';
+        st.rot += a;
+        st.ty += dy;
+        st.lift = Math.max(st.lift, Math.min(0.4, Math.abs(va) / 400));
       },
     };
   },

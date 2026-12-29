@@ -89,3 +89,22 @@
 | Animation Studio: clips inside the model, six moves (spin, float, sway, spring, pulse, orbit) with speed, amount and delay, a path drawn with the S Pen, triggers (book open past an angle, always, tap, tilt), together or one after another, repeat | ✅ |
 | Backups include the 3D library; 10 new unit tests (moves, paths, triggers) — 47 in all | ✅ |
 | Showcase book gets a “üç boyut” spread: a butterfly that lifts off and follows its drawn path, a mushroom that springs when tapped, a blossom branch over the top edge, a floating balloon, a teacup, a photo made into a thick card and a rose as a layered V-fold | ✅ |
+
+### Faz 5.5 — things that move when you poke them, and the stamp punch
+
+Ideas taken from an open-source yearbook (“dokununca açılan çiçek”) and a journal app’s stamp punch; all code and artwork are new and original.
+
+| Milestone | Status |
+|---|---|
+| Açan kağıt çiçek (module `bloom`): a bud of cut-paper petals (5/6/8 petals, 2 or 3 rings, round / heart / pointed tips) that unfurls ring by ring on its own springs when tapped, revealing a hexagonal or round card with a photo or words; folds shut inner petals first. 3D with paper grain, pale undersides, soft shadow on the page; can open by itself when the page is shown | ✅ |
+| Shared off-screen paper renderer (`engine/modules/paper3d.ts`): one WebGL context with shadows for every 3D paper module on a page, each copied into its own 2D canvas so page pictures for turning see an ordinary canvas | ✅ |
+| Buruşuk kağıt (module `crumple`): a crumpled paper ball that opens out — middle first, corners last, folds fading — into a flat photo, and scrunches back up | ✅ |
+| Yırtma şeridi (module `tearstrip`): a photo with a perforated strip; drag down to tear it off (ragged edges with the white paper core, the loose end curling), let go past two thirds and it tears through, the halves part and the picture underneath is revealed | ✅ |
+| Uçak penceresi (module `planewindow`): the blind slides up on a tap or a push to show the view (a photo, or sky and clouds); it nudges now and then while shut | ✅ |
+| Döner telefon içindekiler (module `dial`): turn a finger hole to the stop, it whirs back clicking and the book riffles leaf by leaf to the spread set for that number | ✅ |
+| Behaviours: Çevrilen kart (`flip`, a two-sided card turning about its middle, postcard back with lines and a stamp box, or a picture) and Asılı salınım (`swing`, pendulum on a pin with an elastic string, push it or tap it, breeze and tilt) | ✅ |
+| Envelope holds up to three cards that come out one after another and fan open | ✅ |
+| Lettering: Boncuk harfler (each letter on a pearly bead on a thread) and Kağıt fişler (each word on a little paper slip) | ✅ |
+| Pul zımbası (Ekle → Pul zımbası, or Inspector → “Pul zımbasına koy” on a photo): the photo slides into a craft punch; drag and pinch it in the window, choose square / portrait / landscape / round, paper border, thin frame, a value and a postmark with the date; press and the stamp drops onto the page with a perforated edge and a shadow (PNG kept in Stickers) | ✅ |
+| Fix: flaps and flip cards show the right side by hand (Chrome’s backface-visibility was unreliable on paper with filters) and no longer wipe the paper’s shadow while turning | ✅ |
+| Showcase book gets two spreads — “DOKUN” (the flower, tear strip, plane window) and “içindekiler” (the dial, crumpled note, postcard, swinging tag, a punched stamp); 4 new unit tests — 51 in all | ✅ |

@@ -172,25 +172,43 @@ registerModule({
 registerModule({
   id: 'envelope',
   name: 'Zarf',
-  description: 'Dokun: kapak kalkar, içindeki kart kayarak çıkar; yine dokun, geri girer.',
+  description: 'Dokun: kapak kalkar, içindeki kart(lar) kayarak çıkar ve yelpaze gibi açılır; yine dokun, geri girer.',
   icon: '✉️',
   defaultSize: [520, 400],
-  defaultConfig: { color: '#e9cfa6', lining: '#c96f4a', card: '', text: 'iyi ki varsın', cardColor: '#fffaf0' },
+  defaultConfig: { color: '#e9cfa6', lining: '#c96f4a', card: '', text: 'iyi ki varsın', cardColor: '#fffaf0', count: 1, cards: [], texts: [] },
   mount(root, ctx0) {
     let ctx = ctx0;
     const W = ctx.width, H = ctx.height;
     const stage = el('div', { position: 'absolute', inset: '0', perspective: `${W * 2.2}px`, cursor: 'pointer', pointerEvents: pointer(ctx) }, root);
     const bodyTop = H * 0.32, bodyH = H * 0.66;
-    let back: HTMLElement, card: HTMLElement, pocket: HTMLElement, flap: HTMLElement;
+    let back: HTMLElement, pocket: HTMLElement, flap: HTMLElement;
+    let cards: HTMLElement[] = [];
     let state = 0;          // 0 closed … 1 flap open … 2 card out
     let anim = { flap: 0, card: 0 };
+    const FANS: Record<number, number[]> = { 1: [0], 2: [-9, 9], 3: [-15, 0, 15] };
     const build = () => {
       stage.innerHTML = '';
       const c = ctx.config;
       const color = String(c.color ?? '#e9cfa6'), lining = String(c.lining ?? '#c96f4a');
+      const n = Math.max(1, Math.min(3, Number(c.count) || 1));
       back = el('div', { position: 'absolute', left: '0', top: `${bodyTop}px`, width: `${W}px`, height: `${bodyH}px`, background: lining, borderRadius: '4px', boxShadow: '0 3px 8px rgba(0,0,0,.25)' }, stage);
-      card = el('div', { position: 'absolute', left: `${W * 0.07}px`, top: `${bodyTop + H * 0.05}px`, width: `${W * 0.86}px`, height: `${bodyH * 0.86}px`, boxShadow: '0 1px 4px rgba(0,0,0,.2)', borderRadius: '4px' }, stage);
-      face(card, String(c.card ?? '') || undefined, String(c.cardColor ?? '#fffaf0'), String(c.text ?? ''), { backfaceVisibility: 'visible' });
+      // the cards inside: the first from card/text, more from `cards` (pictures) and `texts`
+      const extra = Array.isArray(c.cards) ? (c.cards as unknown[]).map(String) : [];
+      const texts = Array.isArray(c.texts) ? (c.texts as unknown[]).map(String) : [];
+      const tints = ['#fffaf0', '#fdf1f4', '#f1f6fb'];
+      cards = [];
+      for (let i = 0; i < n; i++) {
+        const k = n > 1 ? 0.8 : 0.86;
+        const cw = W * k, ch = bodyH * k;
+        const card = el('div', {
+          position: 'absolute', left: `${(W - cw) / 2}px`, top: `${bodyTop + H * 0.05}px`, width: `${cw}px`, height: `${ch}px`,
+          boxShadow: '0 2px 6px rgba(0,0,0,.22)', borderRadius: '6px', transformOrigin: '50% 100%',
+        }, stage);
+        const asset = i === 0 ? String(c.card ?? '') : extra[i] ?? '';
+        const text = i === 0 ? String(c.text ?? '') : texts[i] ?? '';
+        face(card, asset || undefined, i === 0 ? String(c.cardColor ?? '#fffaf0') : tints[i], text, { backfaceVisibility: 'visible' });
+        cards.push(card);
+      }
       pocket = el('div', {
         position: 'absolute', left: '0', top: `${bodyTop}px`, width: `${W}px`, height: `${bodyH}px`, background: color, borderRadius: '4px',
         clipPath: 'polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%)', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,.08)',
@@ -210,9 +228,17 @@ registerModule({
       // once the flap is up it is behind the card
       flap.style.zIndex = anim.flap > 0.5 ? '0' : '5';
       back.style.zIndex = '1';
-      card.style.zIndex = '2';
       pocket.style.zIndex = '3';
-      card.style.transform = `translateY(${-anim.card * bodyH * 0.72}px)`;
+      const n = cards.length, fan = FANS[n] ?? [0];
+      cards.forEach((card, i) => {
+        // they come out one after another, then fan open like a hand of cards
+        const t = Math.max(0, Math.min(1, (anim.card - i * 0.12) / (1 - 0.12 * (n - 1))));
+        const e = t * t * (3 - 2 * t);
+        const spread = Math.max(0, Math.min(1, (t - 0.55) / 0.45));
+        const sp = spread * spread * (3 - 2 * spread);
+        card.style.zIndex = String(2);
+        card.style.transform = `translate(${fan[i] * sp * W * 0.012}px, ${-e * bodyH * (0.72 - i * 0.03)}px) rotate(${fan[i] * sp}deg)`;
+      });
     };
     let raf = 0;
     const to = (target: { flap: number; card: number }, ms: number, then?: () => void) => {
@@ -237,7 +263,7 @@ registerModule({
         to({ flap: 1, card: 0 }, 420, () => {
           state = 2;
           play('whoosh', { volume: 0.4 });
-          to({ flap: 1, card: 1 }, 520);
+          to({ flap: 1, card: 1 }, 520 + 180 * (cards.length - 1));
         });
       } else {
         state = 0;

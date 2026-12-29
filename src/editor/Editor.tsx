@@ -17,6 +17,7 @@ import { Segmented } from '../ui/controls';
 import type { Blade } from '../lib/scissors';
 import { tr } from '../i18n/tr';
 import { ModelLibrary } from './ModelLibrary';
+import { StampPunch } from './StampPunch';
 import { AnimationStudio } from './AnimationStudio';
 import { Preview3D } from './Preview3D';
 
@@ -112,6 +113,7 @@ export function Editor() {
   const journal = useStore((s) => s.journal)!;
   const preview3d = useStore((s) => s.preview3d);
   const panel = useStore((s) => s.panel);
+  const punching = useStore((s) => !!s.punch);
   const mode = useStore((s) => s.mode);
   const pageIndex = useStore((s) => s.pageIndex);
   const canUndo = useStore((s) => s.past.length > 0);
@@ -235,6 +237,7 @@ export function Editor() {
           {panel === 'cover' && <CoverPanel />}
           {panel === 'popups' && <PopupPanel />}
           {panel === 'import' && <ImportPanel />}
+          {punching && <StampPunch />}
         </div>
       ) : isSpread(journal) ? (
         <BookReader />

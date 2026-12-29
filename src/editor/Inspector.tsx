@@ -214,6 +214,11 @@ export function Inspector() {
             </Section>
           )}
           {l.kind === 'image' && !fastener && (
+            <Section title="Pul">
+              <button className="btn" onClick={() => useStore.setState({ punch: { assetId: l.assetId, replace: l.id } })}>📮 Pul zımbasına koy</button>
+            </Section>
+          )}
+          {l.kind === 'image' && !fastener && (
             <Section title="Sticker">
               <button className="btn primary" onClick={() => void cutOutLayer(l)}>✂︎ Arka planı sil</button>
               <div className="row gap">

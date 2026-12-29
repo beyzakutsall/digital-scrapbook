@@ -7,6 +7,10 @@ import './modules/musicbox';
 import './modules/lights';
 import './modules/magicbox';
 import './modules/paperworks';
+import './modules/bloom';
+import './modules/crumple';
+import './modules/reveal';
+import './modules/dial';
 
 export { Runtime } from './runtime';
 export { listBehaviors, getBehavior } from './behaviors';

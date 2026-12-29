@@ -133,7 +133,7 @@ export interface TextLayer extends LayerBase {
 
 export type TextLook =
   | 'plain' | 'label' | 'typewriter' | 'ransom' | 'stamp' | 'neon' | 'chalk' | 'sticker'
-  | 'highlight' | 'washi' | 'glitter' | 'retro' | 'rainbow';
+  | 'highlight' | 'washi' | 'glitter' | 'retro' | 'rainbow' | 'beads' | 'chips';
 
 export type ShapeType = 'rect' | 'circle' | 'heart' | 'star' | 'scallop' | 'tape' | 'blob' | 'ticket';
 

@@ -154,6 +154,13 @@ function ParamField({ layer, spec, p }: { layer: Layer; spec: BehaviorSpec; p: P
       );
     case 'image':
       return <ImageParam label={p.label} value={String(value ?? '')} onPick={(id) => set(id)} />;
+    case 'text':
+      return (
+        <label className="field">
+          <span className="field-label">{p.label}</span>
+          <textarea rows={3} value={String(value ?? '')} onFocus={() => useStore.getState().checkpoint()} onChange={(e) => set(e.target.value, false)} />
+        </label>
+      );
     default:
       return null;
   }

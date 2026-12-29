@@ -18,6 +18,8 @@ export interface RenderEnv {
   stage3d?: boolean;
   onTextMeasure?: (id: string, h: number) => void;
   onModuleConfig?: (id: string, patch: Record<string, unknown>) => void;
+  /** The book reader turns to a spread (a contents dial asks for it). */
+  onNavigate?: (spread: number) => void;
 }
 
 export function layerTransform(l: Layer) {
@@ -70,6 +72,7 @@ function ModuleContent({ l, env }: { l: ModuleLayer; env: RenderEnv }) {
   const ctx = {
     playing: env.playing, width: l.w, height: l.h, config: l.config, layerId: l.id,
     saveConfig: (patch: Record<string, unknown>) => env.onModuleConfig?.(l.id, patch),
+    navigate: env.onNavigate,
   };
   useEffect(() => {
     if (!def || !host.current) return;

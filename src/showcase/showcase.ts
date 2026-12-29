@@ -11,6 +11,7 @@ import * as ART from './art';
 import * as FL from './flowers';
 import * as PA from './paperArt';
 import { MAGIC_EXAMPLES } from '../magic/examples';
+import { stampPng } from '../lib/stampCut';
 
 const W = 1240, H = 1754;
 
@@ -91,6 +92,20 @@ async function ensureAssets() {
       id: `fx-${k}`, name: f.name, mime: 'image/svg+xml', kind: 'image', w: f.w, h: f.h, folder: 'Stickers', tags: ['fastener'],
       source: 'generated', createdAt: Date.now(),
     }, new Blob([f.svg], { type: 'image/svg+xml' }));
+  }
+  if (!have.has(id('stamp'))) {
+    // a stamp punched from the golden-hour picture, to show what the punch makes
+    try {
+      const url = URL.createObjectURL(new Blob([ART.POLAROID_SKY], { type: 'image/svg+xml' }));
+      const pic = new Image();
+      pic.src = url;
+      await pic.decode();
+      const { blob, w, h } = await stampPng(pic, { cx: 0.5, cy: 0.4, zoom: 1.25 }, {
+        shape: 'portrait', margin: true, frame: true, value: '25 kr', postmark: '29.12.2026', ink: '#2b3a67', paper: '#fffdf7', seed: 42,
+      }, 700);
+      URL.revokeObjectURL(url);
+      await assetsRepo.put({ id: id('stamp'), name: 'Pul (gün batımı)', mime: 'image/png', kind: 'image', w, h, folder: 'Stickers', tags: ['pul', 'showcase'], source: 'generated', createdAt: Date.now() }, blob);
+    } catch (e) { console.warn('showcase stamp', e); }
   }
   if (!have.has(id('teacup'))) {
     try {
@@ -800,6 +815,81 @@ function threeDSpread(): Page {
   return p;
 }
 
+// ---- things that move when you poke them --------------------------------------------------
+
+const look = <T extends TextLayer>(l: T, p: Partial<TextLayer>): T => Object.assign(l, p);
+
+function pokeSpread(): Page {
+  const p = newPage({ texture: 'plain', color: '#f7f4ef', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'grid', color: '#f3f1ec' };
+  const R = W;
+  const title = look(text('DOKUN', 600, 170, 84, 'Nunito', '#2f2a28', 900), { look: 'beads', weight: 800, lineHeight: 1.5, letterSpacing: 0 });
+  title.name = 'showcase-poke';
+  title.h = 140;
+  const flower = moduleLayer('bloom', 600, 780, 820, 820, {
+    petals: 6, rings: 3, color: '#f4b9c3', tip: '#e27f98', shape: 'round', center: 'hex', photo: id('teacup'), text: 'nisan', cardColor: '#fffaf3', auto: false,
+  });
+  const note = look(text('bir an durdum ve hiçbir yere yetişmediğimi fark ettim', 600, 1360, 44, 'Courier Prime', '#9a3d5a', 980),
+    { look: 'chips', background: '#fffdf6', lineHeight: 1.7 });
+  note.h = 200;
+  const tear = moduleLayer('tearstrip', R + 360, 700, 500, 720, {
+    front: id('teacup'), inside: id('polaroid'), frontColor: '#9fb7c9', insideColor: '#f3e3c8', frontText: 'sürpriz', insideText: 'seni seviyorum', label: 'ÇEK',
+  });
+  const plane = moduleLayer('planewindow', R + 920, 760, 380, 540, { photo: id('polaroid'), frame: '#efe9df', shade: '#f6f3ec' });
+  p.layers.push(
+    title, flower,
+    text('goncaya dokun: yapraklar sırayla açılır', 600, 1220, 42, 'Caveat', '#9a3d5a', 900),
+    note,
+    text('yırt ve aç', R + 360, 230, 64, 'Pacifico', '#2f6f8f', 600),
+    tear,
+    text('şeridi parmağınla aşağı çek', R + 360, 1130, 40, 'Caveat', '#2f6f8f', 600),
+    text('perdeyi kaldır ✈', R + 920, 380, 46, 'Caveat', '#5b4636', 500),
+    plane,
+    text('dokun ya da perdeyi yukarı it', R + 920, 1090, 36, 'Caveat', '#5b4636', 500),
+    text('Ekle → Canlı modüller: açan çiçek, buruşuk kağıt,\nyırtma şeridi, uçak penceresi, döner telefon', R + 620, 1610, 32, 'Patrick Hand', '#6f6254', 1100),
+  );
+  return p;
+}
+
+function poke2Spread(): Page {
+  const p = newPage({ texture: 'linen', color: '#efe6da', edge: 'clean' }, true);
+  p.paperRight = { ...p.paperRight!, texture: 'kraft', color: '#d9bf9a' };
+  const R = W;
+  const title = text('içindekiler', 600, 190, 110, 'Dancing Script', '#5a1f22', 900);
+  title.name = 'showcase-poke2';
+  const dial = moduleLayer('dial', 600, 820, 760, 760, {
+    title: 'çevir', color: '#c9cdd2', plate: '#f4efe6', ink: '#5a1f22', targets: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  });
+  const legend = look(text('1 buket · 2 ışıklar · 3 sihir · 4 kalemler · 5 kağıt\n6 kutular · 7 çay · 8 çek-aç · 9 üç boyut · 0 dokun', 600, 1380, 34, 'Courier Prime', '#5a1f22', 1080),
+    { look: 'typewriter', background: '#fbf7ec', lineHeight: 1.6 });
+  legend.h = 140;
+  const crumple = moduleLayer('crumple', R + 380, 560, 560, 420, { photo: id('teacup'), text: 'bir anı', paper: '#f6f2e9', seed: 5, auto: false });
+  const card = withB(img('polaroid', R + 360, 1250, 0.62, -5),
+    beh('flip', { axis: 'y', style: 'postcard', backText: 'Sevgili sen,\nburası çok güzel.\nkeşke burada olsan ✿', backColor: '#f6f1e7', backImage: '' }));
+  const tag = withB(img('tag', R + 930, 300, 1.15, 0), beh('swing', { pivot: 'top-left', breeze: 2.5, bounce: true, tilt: true }));
+  const stamp = img('polaroid', R + 920, 1000, 1, 6);
+  stamp.assetId = id('stamp');
+  stamp.name = 'Pul';
+  stamp.w = 336;
+  stamp.h = 420;
+  stamp.t.scale = 0.75;
+  stamp.shadow = { x: 2, y: 5, blur: 9, color: 'rgba(45,30,20,0.3)' };
+  p.layers.push(
+    title, dial,
+    text('bir deliğe parmağını koy, durdurucuya kadar çevir, bırak', 600, 1250, 38, 'Caveat', '#5a1f22', 1000),
+    legend,
+    crumple,
+    text('buruşuk kağıda dokun', R + 380, 860, 40, 'Caveat', '#5b3a1e', 600),
+    card,
+    text('kartpostalı çevir ⟲', R + 360, 1520, 40, 'Caveat', '#5b3a1e', 600),
+    tag,
+    text('etikete dokun, salla', R + 930, 560, 36, 'Caveat', '#5b3a1e', 500),
+    stamp,
+    text('pul zımbasıyla yapıldı:\nEkle → Pul zımbası', R + 930, 1330, 34, 'Caveat', '#5b3a1e', 500),
+  );
+  return p;
+}
+
 /** Spreads that came with later updates: [marker layer name, builder, where it goes]. */
 const LATER_SPREADS: [string, () => Page, number][] = [
   ['showcase-pens', pensSpread, 3],
@@ -808,6 +898,8 @@ const LATER_SPREADS: [string, () => Page, number][] = [
   ['showcase-tea', teaSpread, 6],
   ['showcase-waterfall', waterfallSpread, 7],
   ['showcase-3d', threeDSpread, 8],
+  ['showcase-poke', pokeSpread, 9],
+  ['showcase-poke2', poke2Spread, 10],
 ];
 
 /** Adds spreads that came with later updates to an existing Showcase book, keeping her changes. */
@@ -842,7 +934,7 @@ export async function createShowcaseBook(): Promise<Journal> {
   };
   const book = toSpreadCopy(single);
   book.title = 'Showcase book';
-  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread(), paperSpread(), boxesSpread(), teaSpread(), waterfallSpread(), threeDSpread());
+  book.pages.unshift(bouquetSpread(), lightsSpread(), magicSpread(), pensSpread(), paperSpread(), boxesSpread(), teaSpread(), waterfallSpread(), threeDSpread(), pokeSpread(), poke2Spread());
   await journalsRepo.save(book);
   return book;
 }

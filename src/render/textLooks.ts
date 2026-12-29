@@ -18,6 +18,8 @@ export const LOOKS: { look: TextLook; label: string; preset: Partial<TextLayer> 
   { look: 'glitter', label: 'Simli', preset: { look: 'glitter', color: '#c9a24a', font: 'Abril Fatface', background: undefined } },
   { look: 'retro', label: 'Retro gölge', preset: { look: 'retro', color: '#f6e7b0', font: 'Shrikhand', background: '#e2508c' } },
   { look: 'rainbow', label: 'Gökkuşağı', preset: { look: 'rainbow', font: 'Bungee', background: undefined } },
+  { look: 'beads', label: 'Boncuk harfler', preset: { look: 'beads', color: '#2f2a28', font: 'Nunito', weight: 800, background: undefined, letterSpacing: 0, lineHeight: 1.5 } },
+  { look: 'chips', label: 'Kağıt fişler', preset: { look: 'chips', color: '#a3312a', font: 'Courier Prime', weight: 700, background: '#fffdf6', lineHeight: 1.6 } },
 ];
 
 const GRUNGE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3.4 0 0 0 -0.9'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
@@ -95,6 +97,17 @@ export function lookStyle(l: TextLayer): { box: CSSProperties; run?: CSSProperti
       };
     case 'retro':
       return { box: { background: 'none' }, run: { textShadow: `0.04em 0.04em 0 ${bg ?? '#e2508c'}, 0.08em 0.08em 0 #3b82c4, 0.12em 0.12em 0 #2b2b2b` } };
+    case 'beads':
+      // a thread through the middle of every line; the beads sit on it
+      return {
+        box: {
+          background: 'none',
+          backgroundImage: `linear-gradient(180deg, transparent calc(50% - 0.04em), ${bg ? bg : '#b9a99a'} calc(50% - 0.04em), ${bg ? bg : '#b9a99a'} calc(50% + 0.03em), transparent calc(50% + 0.03em))`,
+          backgroundSize: `100% ${l.lineHeight}em`, backgroundRepeat: 'repeat-y',
+        },
+      };
+    case 'chips':
+      return { box: { background: 'none' } };
     case 'rainbow':
       return {
         box: { background: 'none' },
@@ -128,6 +141,44 @@ export function ransomLetters(l: TextLayer) {
         transform: `rotate(${(r() - 0.5) * 14}deg) translateY(${(r() - 0.5) * 0.12}em)`,
         fontSize: `${0.85 + r() * 0.35}em`, boxShadow: '0 1px 2px rgba(0,0,0,.25)', lineHeight: 1.1,
         textTransform: r() > 0.5 ? 'uppercase' : 'none',
+      } as CSSProperties,
+    };
+  });
+}
+
+/** Letter beads: every letter on its own pearly bead, strung on a thread. */
+export function beadLetters(l: TextLayer) {
+  let h = 7;
+  for (const ch of l.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const r = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296);
+  return [...l.text].map((ch) => {
+    if (ch === '\n') return { ch, style: null };
+    if (ch === ' ') return { ch, style: { display: 'inline-block', width: '0.5em' } as CSSProperties };
+    return {
+      ch: ch.toLocaleUpperCase('tr'),
+      style: {
+        display: 'inline-grid', placeItems: 'center', width: '1.18em', height: '1.18em', margin: '0 0.03em', borderRadius: '50%',
+        verticalAlign: 'middle', fontSize: '0.92em', lineHeight: 1,
+        background: 'radial-gradient(circle at 36% 30%, #ffffff 0%, #f4f2ee 42%, #d9d5cd 100%)',
+        boxShadow: '0 0.05em 0.1em rgba(40,30,20,.32), inset 0 -0.06em 0.1em rgba(60,50,40,.18), inset 0 0.04em 0.05em rgba(255,255,255,.9)',
+        transform: `rotate(${(r() - 0.5) * 12}deg)`,
+      } as CSSProperties,
+    };
+  });
+}
+
+/** Paper chips: every word on its own little slip, a touch askew. */
+export function chipWords(l: TextLayer) {
+  let h = 3;
+  for (const ch of l.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const r = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296);
+  return l.text.split(/(\s+)/).map((w) => {
+    if (!w.trim()) return { w, style: null };
+    return {
+      w,
+      style: {
+        display: 'inline-block', background: l.background ?? '#fffdf6', padding: '0.06em 0.3em', margin: '0.08em 0.06em',
+        boxShadow: '0 0.04em 0.08em rgba(40,25,15,.25)', transform: `rotate(${(r() - 0.5) * 4}deg)`, lineHeight: 1.15,
       } as CSSProperties,
     };
   });

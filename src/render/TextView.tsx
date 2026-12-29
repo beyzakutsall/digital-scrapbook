@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import type { TextLayer } from '../model/types';
-import { lookStyle, ransomLetters } from './textLooks';
+import { beadLetters, chipWords, lookStyle, ransomLetters } from './textLooks';
 
 interface Props {
   l: TextLayer;
@@ -68,6 +68,10 @@ export function TextView({ l, onMeasure }: Props) {
       )}
       {l.look === 'ransom'
         ? ransomLetters(l).map((x, i) => (x.style ? <span key={i} style={x.style}>{x.ch}</span> : x.ch === '\n' ? <br key={i} /> : ' '))
+        : l.look === 'beads'
+          ? beadLetters(l).map((x, i) => (x.style ? <span key={i} style={x.style}>{x.ch === ' ' ? '' : x.ch}</span> : <br key={i} />))
+        : l.look === 'chips'
+          ? chipWords(l).map((x, i) => (x.style ? <span key={i} style={x.style}>{x.w}</span> : x.w.includes('\n') ? <br key={i} /> : ' '))
         : look.run || l.look === 'chalk'
           ? <span style={{ ...look.run, filter: l.look === 'chalk' ? `url(#chalk-${id})` : look.run?.filter }}>{l.text || ' '}</span>
           : (l.text || ' ')}

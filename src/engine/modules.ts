@@ -14,6 +14,8 @@ export interface ModuleContext {
   layerId?: string;
   /** Persist interactive state (e.g. a scratched-off mask) into the layer config. */
   saveConfig(patch: Record<string, unknown>): void;
+  /** In the book reader: turn to a spread (0-based). */
+  navigate?(spread: number): void;
 }
 
 export interface ModuleInstance {

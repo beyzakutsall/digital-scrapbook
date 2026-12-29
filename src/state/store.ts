@@ -44,6 +44,8 @@ interface State {
   pathEdit: { layerId: string; behaviorId: string; points: [number, number][] } | null;
   /** Drawing a 3D model's motion path with the pen: the next stroke becomes its path. */
   motionDraw: { layerId: string; z: number } | null;
+  /** The stamp punch is open: a photo to punch (and a picture on the page it replaces). */
+  punch: { assetId?: string; replace?: string } | null;
   /** Text box being typed into right on the page. */
   editingText: string | null;
   /** Scissors / tearing a picture: the next stroke on the page is the cut. */
@@ -112,7 +114,7 @@ interface Actions {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 /** Bump when the Showcase book gains a spread (5: pens & letters, 6: paper & scissors). */
-const SHOWCASE_VERSION = 8;
+const SHOWCASE_VERSION = 9;
 let bootPromise: Promise<void> | null = null;
 const HISTORY = 80;
 
@@ -167,6 +169,7 @@ export const useStore = create<State & Actions>((set, get) => {
     eyedropTarget: null,
     pathEdit: null,
     motionDraw: null,
+    punch: null,
     editingText: null,
     scissors: null,
     cutEdit: null,

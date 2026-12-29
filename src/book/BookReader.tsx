@@ -187,9 +187,12 @@ export function BookReader() {
   const dpr = quality === 'battery' ? 1 : Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.5);
   const snapScale = Math.round(Math.min(2, k * dpr) * 20) / 20;
 
+  // a contents dial on the page can ask for a spread: the book riffles there
+  const navRef = useRef<(i: number) => void>(() => {});
   const env = useMemo<RenderEnv>(() => ({
     playing: true,
     stage3d: true,
+    onNavigate: (i) => navRef.current(i),
     onModuleConfig: (id, patch) => useStore.getState().updateLayer(id, (l) => {
       if (l.kind === 'module') l.config = { ...l.config, ...patch };
     }, false),
@@ -347,6 +350,7 @@ export function BookReader() {
       liveSubs.current = [];
       requestAnimationFrame(() => {
         if (!flip.current) stage.current?.showResting(popupsAt(newPos), modelsAt(newPos));
+        nextLeaf();
       });
     }, 70)));
   };
@@ -427,16 +431,30 @@ export function BookReader() {
   }, []);
 
   // ---- input ------------------------------------------------------------------------
-  const go = (dir: 1 | -1) => {
+  const go = (dir: 1 | -1, dur = 900) => {
     if (flip.current) return;
     const p = posRef.current;
     if (dir === 1 && p >= last) return;
     if (dir === -1 && p <= -1) return;
     const lo = dir === 1 ? p : p - 1;
     const f = startFlip(lo, dir === 1 ? 0 : Math.PI, 0.25);
-    animateTo(f, dir === 1 ? Math.PI : 0, 900);
+    animateTo(f, dir === 1 ? Math.PI : 0, dur);
     play(lo === -1 ? 'cover' : 'page', { pitch: 0.9 + Math.random() * 0.2 });
     haptic('light');
+  };
+
+  // riffle leaf by leaf to a spread asked for by the page (quicker when it is far)
+  const pendingGo = useRef<number | null>(null);
+  const nextLeaf = () => {
+    const t = pendingGo.current;
+    if (t == null || flip.current) return;
+    const p = posRef.current;
+    if (t === p) { pendingGo.current = null; return; }
+    go(t > p ? 1 : -1, Math.abs(t - p) > 1 ? 460 : 820);
+  };
+  navRef.current = (i: number) => {
+    pendingGo.current = Math.max(-1, Math.min(last, Math.round(i)));
+    nextLeaf();
   };
 
   const drag0 = useRef<{ id: number; x: number; y: number } | null>(null);
